@@ -1,0 +1,229 @@
+.usagePanel,
+.usageInline {
+  font-variant-numeric: tabular-nums;
+  --usage-accent: #7bddc2;
+}
+.usageInline,
+.usageInline > span,
+.usageInline > strong,
+.usageScope,
+.usageSwitch,
+.usageName {
+  display: flex;
+  align-items: center;
+  gap: 5px;
+}
+.usageInline {
+  flex-wrap: wrap;
+  gap: 3px 12px;
+  font-size: 12px;
+  color: #b7b8c9;
+}
+.usageInline svg.lucide {
+  width: 14px;
+  height: 14px;
+}
+.usageInline > span,
+.usageInline > strong {
+  white-space: nowrap;
+}
+.usageIn {
+  color: #a3bcf9;
+}
+.usageOut {
+  color: #c7adff;
+}
+.usageSpeed {
+  color: var(--usage-accent);
+}
+.usageTurn {
+  background: #1b1c24;
+  border: 1px solid #2d303d;
+  border-radius: 10px;
+  padding: 11px 14px;
+  margin: 14px 0 6px;
+  line-height: 1.75;
+}
+.usageTurn strong {
+  font-weight: 500;
+  color: #e3e2f1;
+}
+.usageCoverage {
+  margin-left: auto;
+}
+.usagePanel {
+  container-type: inline-size;
+  font-size: 13px;
+  color: #d9dbe6;
+}
+.usagePanel small,
+.usagePanel dt,
+.usageLabels {
+  color: #abaebe;
+  font-weight: 400;
+  font-size: 12px;
+}
+.usageScope {
+  flex-wrap: wrap;
+  justify-content: space-between;
+  gap: 10px;
+}
+.usageSwitch {
+  width: fit-content;
+  padding: 3px;
+  gap: 2px;
+  background: #14151b;
+  border: 1px solid #343441;
+  border-radius: 10px;
+}
+.usageSwitch button {
+  padding: 6px 13px;
+  color: #b4b5c5;
+  border-radius: 7px;
+}
+.usageSwitch button[aria-pressed='true'] {
+  background: #362e54;
+  color: #d3c5ff;
+}
+.usageEmpty {
+  display: grid;
+  justify-items: center;
+  margin: 31px 0;
+  gap: 10px;
+  color: #aeb0c2;
+  text-align: center;
+  line-height: 1.7;
+}
+.usageEmpty b {
+  color: #ebe9fa;
+  font-size: 16px;
+}
+.usageEmpty svg.lucide {
+  color: #c8afff;
+  width: 30px;
+  height: 30px;
+}
+.usageSummary,
+.usageMetrics {
+  display: grid;
+  gap: 10px;
+  margin: 16px 0;
+}
+.usageSummary {
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+}
+.usageSummary > div {
+  padding: 17px;
+  background: linear-gradient(125deg, #302947, #242331);
+  border: 1px solid #49405f;
+  border-radius: 13px;
+  display: grid;
+  gap: 5px;
+  overflow-wrap: anywhere;
+}
+.usageSummary > div:last-child {
+  background: linear-gradient(125deg, #1d3434, #1d282e);
+  border-color: #32514f;
+}
+.usageSummary strong {
+  color: #dacbff;
+  font-weight: 600;
+  font-size: clamp(20px, 4cqw, 30px);
+}
+.usageSummary > div:last-child strong {
+  color: var(--usage-accent);
+}
+.usageMetrics {
+  grid-template-columns: repeat(auto-fit, minmax(min(100%, 100px), 1fr));
+  gap: 12px;
+}
+.usageMetrics dd {
+  margin: 4px 0 2px;
+  font-size: 15px;
+  color: #e4e5f6;
+  overflow-wrap: anywhere;
+}
+.usageGroups {
+  padding: 16px 0 5px;
+  border-top: 1px solid #343541;
+}
+.usageGrid {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) minmax(55px, 12%) minmax(85px, 20%) minmax(50px, 13%) 16px;
+  gap: 10px;
+  align-items: center;
+  text-align: right;
+  overflow-wrap: anywhere;
+  padding: 12px 4px;
+}
+.usageGrid > :first-child {
+  text-align: left;
+}
+.usageName {
+  gap: 9px;
+}
+.usageName > span {
+  min-width: 0;
+}
+.usageGroups details {
+  border-top: 1px solid #31323c;
+}
+.usageGroups summary {
+  cursor: pointer;
+  list-style: none;
+}
+.usageGroups summary:hover {
+  background: #ffffff05;
+}
+.usageGrid .lucide {
+  width: 15px;
+  height: 15px;
+  color: #a3a6b6;
+}
+.usageGroups details[open] .lucide {
+  transform: rotate(180deg);
+}
+.usageGroups .usageMetrics {
+  background: #15161d;
+  margin: 2px 0 12px;
+  padding: 11px;
+  border-radius: 9px;
+}
+.usagePanel p {
+  font-size: 12px;
+  line-height: 1.65;
+}
+@container (max-width:430px) {
+  .usageGrid {
+    grid-template-columns: minmax(0, 1fr) 39px 62px 49px 18px;
+    font-size: 12px;
+    padding-inline: 0;
+    gap: 5px;
+  }
+  .usageName {
+    gap: 4px;
+  }
+  .usageName .logo {
+    display: none;
+  }
+  .usageSummary > div {
+    padding: 10px;
+  }
+  .usageSummary small {
+    font-size: 11px;
+  }
+}
+@media (max-width: 650px) {
+  .usageTurn {
+    padding: 10px;
+  }
+  .usageInline {
+    gap: 3px 8px;
+  }
+  .usageInline svg.lucide {
+    display: none;
+  }
+  .usageCoverage {
+    margin-left: 0;
+  }
+}

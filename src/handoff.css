@@ -1,0 +1,495 @@
+dialog.tyHandoff {
+  --hoLine: #b6bce330;
+  --hoAccent: #cebcff;
+  --hoMuted: #b6bcd2;
+  width: min(940px, 96vw);
+  max-width: 96vw;
+  max-height: 94dvh;
+  border: 1px solid #a7a2e14a;
+  border-radius: 21px;
+  color: #f0effc;
+  background: radial-gradient(115% 72% at 6% -8%, #7361bf33, transparent 74%), #191c2bf9;
+  box-shadow: 0 26px 110px #080811b8;
+  padding: 0;
+  overscroll-behavior: contain;
+  font-size: 13px;
+  color-scheme: dark;
+}
+.tyHandoff::backdrop {
+  background: #0809178f;
+  backdrop-filter: blur(7px);
+}
+.tyHandoff .hoShell {
+  padding: 18px 22px;
+  display: flex;
+  flex-direction: column;
+  gap: 13px;
+}
+.tyHandoff .hoLine {
+  display: flex;
+  align-items: center;
+  gap: 9px;
+  min-width: 0;
+}
+.tyHandoff :is(p, h2) {
+  margin: 0;
+}
+.tyHandoff p {
+  color: var(--hoMuted);
+  font-size: 12px;
+  line-height: 1.6;
+  overflow-wrap: anywhere;
+}
+.tyHandoff button {
+  font-size: 13px;
+  gap: 6px;
+}
+.tyHandoff :is(.hoTop button, .hoSearch button, .hoBack) {
+  padding: 7px;
+  flex: none;
+}
+.tyHandoff .hoTop h2 {
+  flex: none;
+  font-size: 18px;
+  font-weight: 600;
+  letter-spacing: 0.2px;
+}
+.tyHandoff .hoTop button {
+  margin-left: auto;
+}
+.tyHandoff .hoBadge {
+  display: grid;
+  place-items: center;
+  width: 34px;
+  height: 34px;
+  border-radius: 11px;
+  color: var(--hoAccent);
+  background: #b7a7ff1e;
+  flex: none;
+}
+.tyHandoff .hoBadge svg {
+  width: 20px;
+  height: 20px;
+}
+.tyHandoff .hoProject {
+  display: flex;
+  align-items: center;
+  gap: 5px;
+  min-width: 0;
+  color: var(--hoMuted);
+  margin-left: 6px;
+}
+.tyHandoff :is(.hoProject span, .hoDetailTop strong, .hoItems small, .hoOrigin b) {
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  overflow: hidden;
+}
+.tyHandoff .hoProject svg {
+  width: 15px;
+  height: 15px;
+}
+.tyHandoff .hoTabs {
+  padding: 4px;
+  border: 1px solid var(--hoLine);
+  background: #0e102092;
+  border-radius: 13px;
+  gap: 4px;
+}
+.tyHandoff .hoTabs button {
+  flex: 1;
+  padding: 8px;
+  font-weight: 550;
+  font-size: 14px;
+}
+.tyHandoff .hoTabs [aria-pressed='true'] {
+  background: linear-gradient(110deg, #8e7bee38, #aaa1ff24);
+  color: #f8f6ff;
+  box-shadow: inset 0 0 0 1px #b9acff4a;
+}
+.tyHandoff .hoControls p {
+  flex: 1;
+}
+.tyHandoff .hoControls [role='switch'] {
+  padding: 5px;
+  color: #dcdaf0;
+  flex: none;
+}
+.tyHandoff [role='switch'] i {
+  width: 30px;
+  height: 17px;
+  border-radius: 20px;
+  background: #474b66;
+  padding: 3px;
+}
+.tyHandoff [role='switch'] i::before {
+  display: block;
+  content: '';
+  width: 11px;
+  height: 11px;
+  border-radius: 50%;
+  background: #f5f4ff;
+}
+.tyHandoff [aria-checked='true'] i {
+  background: #8660e3;
+}
+.tyHandoff [aria-checked='true'] i::before {
+  margin-left: auto;
+}
+.tyHandoff .hoGrid {
+  display: grid;
+  grid-template-columns: minmax(0, 34fr) minmax(0, 66fr);
+  gap: 13px;
+  height: clamp(365px, calc(89dvh - 241px), 520px);
+}
+.tyHandoff :is(.hoList, .hoDetail) {
+  display: flex;
+  flex-direction: column;
+  min-width: 0;
+  min-height: 0;
+  border: 1px solid var(--hoLine);
+  border-radius: 14px;
+  background: #0e10225e;
+  padding: 13px;
+  gap: 10px;
+  overflow: auto;
+  overscroll-behavior: contain;
+}
+.tyHandoff .hoFilters {
+  gap: 3px;
+  flex-wrap: wrap;
+}
+.tyHandoff .hoFilters button {
+  gap: 4px;
+  padding: 5px 7px;
+  font-size: 12px;
+  flex: 1;
+  border: 1px solid transparent;
+}
+.tyHandoff .hoFilters [aria-pressed='true'] {
+  background: #a999ff19;
+  color: #eeeaff;
+  border-color: #baadff47;
+}
+.tyHandoff .hoSearch {
+  padding: 1px 4px 1px 9px;
+  border: 1px solid var(--hoLine);
+  background: #0d0e1d77;
+  border-radius: 10px;
+  color: #b3b8d1;
+}
+.tyHandoff .hoSearch:focus-within {
+  border-color: #b6a0fc;
+}
+.tyHandoff .hoSearch input[type='search'] {
+  font-size: 13px;
+  width: 100%;
+  min-width: 0;
+  flex: 1;
+  margin: 0;
+  padding: 6px 0;
+  background: none;
+  border: 0;
+  outline: none;
+  color: #eeeaff;
+}
+.tyHandoff .hoSearch input::placeholder {
+  color: #9c9fba;
+}
+.tyHandoff small,
+.tyHandoff time {
+  color: var(--hoMuted);
+  font-size: 12px;
+  line-height: 1.45;
+}
+.tyHandoff .hoItems {
+  overflow: auto;
+  min-height: 70px;
+  flex: 1;
+}
+.tyHandoff .hoItems button {
+  width: 100%;
+  padding: 11px 10px;
+  border: 1px solid transparent;
+  flex-direction: column;
+  gap: 5px;
+  align-items: flex-start;
+  text-align: left;
+  border-radius: 11px;
+  margin-bottom: 4px;
+}
+.tyHandoff .hoItems button:focus-visible {
+  outline-offset: -2px;
+}
+.tyHandoff .hoItems [aria-pressed='true'] {
+  background: #ae9aff1c;
+  border-color: #a58efb54;
+}
+.tyHandoff .hoOrigin {
+  width: 100%;
+  gap: 5px;
+}
+.tyHandoff .hoOrigin b {
+  color: #dad7ef;
+  font-size: 12px;
+  font-weight: 550;
+}
+.tyHandoff .hoOrigin time {
+  margin-left: auto;
+  font-size: 11px;
+}
+.tyHandoff .hoItems strong {
+  display: -webkit-box;
+  -webkit-line-clamp: 2;
+  -webkit-box-orient: vertical;
+  text-align: start;
+  white-space: normal;
+  overflow: hidden;
+  max-width: 100%;
+  overflow-wrap: anywhere;
+  font-size: 14px;
+  font-weight: 500;
+  line-height: 1.5;
+  color: #f5f4ff;
+}
+.tyHandoff .hoItems small {
+  max-width: 100%;
+}
+.tyHandoff .hoDetail {
+  background: #171a29ad;
+  padding: 15px;
+}
+.tyHandoff .hoDetailTop strong {
+  font-size: 15px;
+  font-weight: 600;
+  flex: 1;
+}
+.tyHandoff .hoDetailTop span {
+  flex: none;
+  color: var(--hoAccent);
+  font-size: 12px;
+}
+.tyHandoff .hoBack {
+  display: none;
+}
+.tyHandoff .hoTools {
+  flex-wrap: wrap;
+  gap: 4px;
+}
+.tyHandoff .hoTools span {
+  margin-right: auto;
+  font-size: 12px;
+  color: var(--hoMuted);
+}
+.tyHandoff .hoTools button {
+  font-size: 12px;
+  padding: 4px 6px;
+}
+.tyHandoff .hoTools svg {
+  width: 14px;
+  height: 14px;
+}
+.tyHandoff textarea {
+  flex: 1;
+  width: 100%;
+  border: 1px solid var(--hoLine);
+  border-radius: 10px;
+  min-height: 113px;
+  background: #090d1b88;
+  color: #e2e4f6;
+  font-size: 14px;
+  line-height: 1.72;
+  outline-color: #ac93fe;
+  padding: 12px 14px;
+  resize: none;
+  white-space: pre-wrap;
+  overflow-wrap: anywhere;
+}
+.tyHandoff .hoCount {
+  justify-content: space-between;
+  align-items: flex-start;
+  font-size: 12px;
+  color: var(--hoMuted);
+}
+.tyHandoff .hoCount span:last-child {
+  flex: none;
+  font-variant-numeric: tabular-nums;
+}
+.tyHandoff .hoCopies {
+  flex-wrap: wrap;
+}
+.tyHandoff .hoCopies button {
+  flex: 1;
+}
+.tyHandoff .hoCopies small {
+  flex-basis: 100%;
+}
+.tyHandoff .hoOutline {
+  background: #999be213;
+  border: 1px solid #aaa6eb39;
+  color: #e1ddff;
+  border-radius: 9px;
+  padding: 6px 10px;
+}
+.tyHandoff .hoOutline:not(:disabled):hover {
+  background: #b9a9ff29;
+}
+.tyHandoff textarea.hoManual {
+  flex: none;
+  min-height: 70px;
+  height: 70px;
+}
+.tyHandoff .hoBlank {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  align-items: center;
+  justify-content: center;
+  margin: auto;
+  max-width: 325px;
+  padding: 18px;
+  text-align: center;
+  min-height: 100%;
+  color: var(--hoMuted);
+}
+.tyHandoff .hoBlank strong {
+  font-size: 15px;
+  color: #e4e4fa;
+  font-weight: 550;
+}
+.tyHandoff .hoBlank svg {
+  width: 45px;
+  height: 45px;
+  color: var(--hoAccent);
+  padding: 11px;
+  background: #b7a7ff14;
+  border-radius: 14px;
+  margin-bottom: 4px;
+}
+.tyHandoff :is(.hoOver, .hoError) {
+  color: #ffa6b3;
+}
+.tyHandoff .hoNotice {
+  color: #8ce0c6;
+}
+.tyHandoff .hoBottom {
+  padding-top: 13px;
+  border-top: 1px solid var(--hoLine);
+  color: var(--hoMuted);
+}
+.tyHandoff .hoBottom p {
+  flex: 1;
+}
+.tyHandoff .hoPrimary {
+  padding: 9px 15px;
+  font-weight: 600;
+  color: #221938;
+  background: #bba7ff;
+  min-height: 38px;
+  border-radius: 10px;
+}
+.tyHandoff .hoPrimary:not(:disabled):hover {
+  background: #cebaff;
+  color: #211438;
+}
+.tyHandoff .hoPrimary:disabled {
+  opacity: 0.58;
+}
+@media (max-width: 720px) {
+  .tyHandoff .hoGrid {
+    grid-template-columns: minmax(0, 1fr);
+    height: clamp(215px, calc(91dvh - 311px), 540px);
+  }
+  .tyHandoff:not(.hoShowing) .hoDetail,
+  .tyHandoff.hoShowing .hoList {
+    display: none;
+  }
+  .tyHandoff .hoBack {
+    display: flex;
+  }
+  .tyHandoff .hoShell {
+    padding: 13px;
+    gap: 10px;
+  }
+  .tyHandoff .hoBottom {
+    flex-wrap: wrap;
+    gap: 5px;
+  }
+  .tyHandoff .hoBottom p {
+    flex: 1 1 calc(100% - 26px);
+  }
+  .tyHandoff .hoPrimary {
+    flex: 1;
+  }
+  .tyHandoff .hoControls {
+    flex-wrap: wrap;
+    gap: 7px;
+  }
+  .tyHandoff .hoControls p {
+    flex-basis: 100%;
+    order: 3;
+  }
+  .tyHandoff .hoControls .hoOutline {
+    margin-left: auto;
+  }
+  .tyHandoff .hoList,
+  .tyHandoff .hoDetail {
+    padding: 10px;
+    gap: 7px;
+  }
+  .tyHandoff .hoDetailTop {
+    gap: 4px;
+  }
+  .tyHandoff .hoDetailTop strong {
+    font-size: 14px;
+  }
+  .tyHandoff .hoList input[type='search'],
+  .tyHandoff textarea {
+    font-size: 16px;
+  }
+  .tyHandoff .hoCopies button {
+    font-size: 12px;
+    padding: 6px;
+    gap: 4px;
+  }
+  .tyHandoff .hoProject svg {
+    display: none;
+  }
+  .tyHandoff .hoTop h2 {
+    font-size: 16px;
+  }
+  .tyHandoff .hoTop {
+    gap: 5px;
+  }
+  .tyHandoff .hoProject {
+    font-size: 12px;
+    margin: 0;
+  }
+}
+@media (max-width: 365px) {
+  .tyHandoff .hoControls p {
+    display: none;
+  }
+  .tyHandoff .hoCopies {
+    gap: 5px;
+  }
+  .tyHandoff .hoCopies button {
+    padding: 6px 4px;
+  }
+  .tyHandoff .hoCopies svg {
+    display: none;
+  }
+}
+@media (max-height: 500px) {
+  .tyHandoff .hoGrid {
+    height: 255px;
+  }
+  .tyHandoff .hoShell {
+    gap: 7px;
+    padding: 10px;
+  }
+  .tyHandoff .hoList,
+  .tyHandoff .hoDetail {
+    padding: 8px;
+    gap: 5px;
+  }
+}

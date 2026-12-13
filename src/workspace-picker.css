@@ -1,0 +1,172 @@
+dialog.workspacePicker {
+  width: min(540px, 94vw);
+  max-width: 94vw;
+  max-height: 90dvh;
+  padding: 0;
+  color: #eff0ff;
+  background: linear-gradient(145deg, #24253af7, #141625fa 65%);
+  border: 1px solid #b8afff40;
+  border-radius: 20px;
+  box-shadow: 0 24px 100px #080811a6;
+  overscroll-behavior: contain;
+}
+.workspacePicker::backdrop {
+  background: #06071390;
+  backdrop-filter: blur(7px);
+}
+.workspacePicker .wpBody {
+  padding: 16px 22px 22px;
+  line-height: 1.55;
+  overflow-wrap: anywhere;
+}
+.workspacePicker .wpRow {
+  display: flex;
+  align-items: center;
+  gap: 9px;
+}
+.workspacePicker h2 {
+  margin: 0 auto 0 0;
+  font-size: 18px;
+  font-weight: 600;
+  color: inherit;
+}
+.workspacePicker p {
+  font-size: 13px;
+  line-height: 1.6;
+  color: #b8b9d2;
+  margin: 14px 0;
+}
+.workspacePicker .wpCurrent {
+  padding: 15px;
+  margin-top: 12px;
+  border-radius: 14px;
+  background: linear-gradient(110deg, #9680ff20, #5798ff0d);
+  border: 1px solid #b7b2ff29;
+}
+.workspacePicker .wpIcon {
+  display: grid;
+  place-items: center;
+  width: 40px;
+  height: 40px;
+  border-radius: 12px;
+  background: #ab90ff26;
+  color: #d1beff;
+  flex: none;
+}
+.workspacePicker .wpIcon svg {
+  width: 22px;
+  height: 22px;
+}
+.workspacePicker .wpInfo {
+  flex: 1;
+  min-width: 0;
+  text-align: left;
+  white-space: normal;
+}
+.workspacePicker .wpInfo strong {
+  display: block;
+  font-weight: 600;
+  color: #f0efff;
+}
+.workspacePicker .wpPath {
+  display: block;
+  margin-top: 3px;
+  font:
+    12px/1.5 Consolas,
+    monospace;
+  color: #b7bbd5;
+}
+.workspacePicker .wpTerminal {
+  flex-wrap: wrap;
+  margin-top: 14px;
+  font-size: 13px;
+  color: #c2c3dd;
+}
+.workspacePicker .wpTerminal span {
+  margin-right: auto;
+}
+.workspacePicker .wpRow button:not([data-workspace-action='close']) {
+  border: 1px solid #ffffff21;
+  color: #e4e3fb;
+  background: #ffffff09;
+}
+.workspacePicker .wpRow button:not(:disabled):hover {
+  border-color: #c8bfff54;
+  background: #b19cff22;
+}
+.workspacePicker .wpActions button {
+  flex: 1;
+  padding: 10px 6px;
+}
+.workspacePicker .wpActions button.wpPrimary {
+  background: #bcaaff;
+  color: #20173c;
+  font-weight: 600;
+}
+.workspacePicker .wpActions button.wpPrimary:hover:not(:disabled) {
+  background: #cec2ff;
+}
+.workspacePicker .wpForm {
+  margin-top: 10px;
+}
+.workspacePicker .wpForm input:not([type='file']) {
+  margin: 0;
+  flex: 1;
+  min-width: 0;
+  background: #10111fa6;
+  border: 1px solid #ffffff24;
+  font-size: 13px;
+}
+.workspacePicker .wpForm button {
+  align-self: stretch;
+  gap: 4px;
+}
+.workspacePicker .wpPreview,
+.workspacePicker p[role] {
+  margin: 10px 0 0;
+  color: #d0c1ff;
+}
+.workspacePicker p[role='alert'] {
+  color: #ffa9b6;
+}
+.workspacePicker .wpRecent {
+  margin-top: 20px;
+  padding-top: 15px;
+  border-top: 1px solid #ffffff19;
+}
+.workspacePicker h3 {
+  margin: 0 0 6px;
+  color: #c3c4dd;
+  font-size: 13px;
+  font-weight: 500;
+}
+.workspacePicker .wpRecent button {
+  width: 100%;
+  padding: 10px 6px;
+  color: #b7b9d1;
+  font-size: 13px;
+}
+@media (max-width: 480px) {
+  .workspacePicker .wpBody {
+    padding: 12px 14px 16px;
+  }
+  .workspacePicker .wpTerminal span {
+    width: 100%;
+  }
+  .workspacePicker .wpTerminal button {
+    flex: 1;
+  }
+  .workspacePicker .wpForm {
+    flex-direction: column;
+  }
+  .workspacePicker .wpForm input:not([type='file']) {
+    flex: none;
+    font-size: 16px;
+  }
+  .workspacePicker .wpActions button,
+  .workspacePicker .wpTerminal button {
+    padding: 10px 5px;
+    font-size: 13px;
+    gap: 5px;
+  }
+}

@@ -1,0 +1,228 @@
+.skillManager {
+  font-size: 13px;
+}
+.skillScopes,
+.chosenSkills,
+.skillManager .search,
+.skillManager .limits summary,
+.skillManager .actions span {
+  display: flex;
+  align-items: center;
+  gap: 7px;
+  flex-wrap: wrap;
+}
+.skillScopes {
+  padding: 5px 0 12px;
+}
+.skillScopes button,
+.chosenSkills button {
+  background: #272935;
+  border: 1px solid #393b48;
+  padding: 6px 12px;
+}
+.skillScopes [aria-pressed='true'],
+.chosenSkills button {
+  color: #ccbdff;
+  background: #342b51;
+  border-color: #574384;
+}
+.chosenSkills {
+  margin: 0 0 10px;
+}
+.chosenSkills button {
+  font-size: 12px;
+  max-width: 100%;
+  overflow-wrap: anywhere;
+  white-space: normal;
+}
+.chosenSkills svg.lucide {
+  width: 14px;
+}
+.skillManager .search input {
+  flex: 1;
+  padding: 8px 12px;
+  min-width: 130px;
+}
+.skillManager .search small,
+.skillManager .actions span {
+  color: #aaaabd;
+  font-size: 12px;
+}
+.skillResults {
+  max-height: min(31vh, 310px);
+  min-height: 85px;
+  overflow: auto;
+  overscroll-behavior: contain;
+  margin: 11px 0;
+}
+.skillResults label {
+  display: flex;
+  align-items: flex-start;
+  gap: 11px;
+  cursor: pointer;
+  border-top: 1px solid #2c2d36;
+  padding: 10px;
+  border-radius: 5px;
+}
+.skillResults label:hover {
+  background: #262731;
+}
+.skillResults label:has(input:checked) {
+  background: #29273c;
+}
+.skillResults input {
+  width: 16px;
+  height: 16px;
+  margin: 2px 0;
+  flex: none;
+  accent-color: #9373f4;
+}
+.skillResults label > span {
+  overflow-wrap: anywhere;
+  line-height: 1.5;
+}
+.skillResults label > span span {
+  display: block;
+  color: #aaaaba;
+  font-size: 12px;
+  margin-top: 4px;
+}
+.skillResults small {
+  margin-left: 9px;
+  color: #ac98fc;
+  font-size: 11px;
+}
+.skillManager summary {
+  color: #c8c1e9;
+  cursor: pointer;
+  padding: 9px 3px;
+  border-top: 1px solid #363743;
+}
+.limits summary::after {
+  content: '＋';
+  margin-left: auto;
+}
+.limits[open] summary::after {
+  content: '−';
+}
+.limits > div {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(126px, 1fr));
+  gap: 10px;
+  color: #babccb;
+}
+.limits input {
+  margin-top: 6px;
+  padding: 7px;
+}
+.skillManager .actions span {
+  margin-right: auto;
+}
+.skillManager .actions {
+  margin-top: 10px;
+  flex-wrap: wrap;
+}
+.skillManager .actions button {
+  font-size: 13px;
+  padding: 7px 9px;
+}
+.skillButton {
+  font-size: 12.5px;
+  color: #b5b6c6;
+  padding: 8px;
+  gap: 5px;
+}
+.skillButton svg.lucide {
+  width: 16px;
+}
+.skillButton.on {
+  background: #342c52;
+  color: #cebcff;
+}
+.skillDecision {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 4px 9px;
+  padding: 8px 11px;
+  margin: 5px 0;
+  border: 1px solid #39334d;
+  border-radius: 10px;
+  color: #aaa9be;
+  background: #1f1e2b;
+  font-size: 12px;
+  overflow-wrap: anywhere;
+}
+.skillDecision > svg {
+  width: 15px;
+  height: 15px;
+  color: #bca8ff;
+}
+.skillDecision b {
+  color: #dfdaee;
+}
+.skillDecision strong,
+.who .loadedSkill {
+  background: #392f56;
+  color: #d6c8ff;
+  border-radius: 6px;
+  padding: 1px 6px;
+  font-weight: 500;
+}
+.skillCallCount {
+  color: #cbb8ff;
+  margin-left: 7px;
+}
+@media (max-width: 800px) {
+  .foot:has(.skillCallCount) .planCount {
+    text-align: right;
+  }
+  .skillCallCount {
+    display: block;
+  }
+}
+@media (max-width: 650px) {
+  .skillButton span {
+    display: none;
+  }
+  .skillButton {
+    padding: 4px !important;
+  }
+  .skillManager .actions span {
+    font-size: 11px;
+  }
+  .skillScopes {
+    gap: 4px;
+  }
+  .skillScopes button {
+    padding: 5px 8px;
+  }
+}
+@media (max-width: 385px) {
+  .composeButtons .try .lucide,
+  .composeButtons .send .lucide,
+  .composeButtons .direct {
+    display: none;
+  }
+  .composeButtons .review {
+    padding: 6px;
+  }
+}
+@media (max-height: 650px) {
+  aside:not(.collapsed aside) {
+    overflow: auto;
+  }
+  .sessions {
+    min-height: 65px;
+  }
+  .serviceList {
+    padding: 4px 0;
+  }
+  .recent {
+    margin-top: 7px;
+    padding-top: 5px;
+  }
+  .brand {
+    height: 50px;
+  }
+}

@@ -1,0 +1,132 @@
+dialog.tyServices {
+  --sv-border: #b8badd32;
+  width: min(570px, 95vw);
+  max-height: 92dvh;
+  overscroll-behavior: contain;
+  border-color: #b5a5ed4f;
+  background: radial-gradient(105% 75% at 0 -15%, #8166d538, transparent 70%), #191c2b;
+  font-size: 13px;
+  color: #f3f2ff;
+  overflow-wrap: anywhere;
+}
+.tyServices::backdrop {
+  backdrop-filter: blur(7px);
+  background: #07081799;
+}
+.tyServices :is(.svShell, section, form) {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  gap: 11px;
+}
+.tyServices .svShell {
+  padding: clamp(13px, 4vw, 22px);
+}
+.tyServices :is(header, nav, .svRow) {
+  display: flex;
+  align-items: center;
+  gap: 7px;
+}
+.tyServices h2 {
+  font-size: 18px;
+  margin: 0 auto 0 0;
+}
+.tyServices h2 svg {
+  color: #cdb5ff;
+}
+.tyServices p {
+  margin: 0;
+  color: #b9bed7;
+  line-height: 1.65;
+}
+.tyServices :is(nav, section) {
+  background: #0e102263;
+  border: 1px solid var(--sv-border);
+  border-radius: 13px;
+  padding: 13px;
+}
+.tyServices nav {
+  padding: 4px;
+  gap: 3px;
+}
+.tyServices button {
+  padding: 8px;
+  font-size: 13px;
+}
+.tyServices nav button {
+  flex: 1;
+  padding-inline: 4px;
+}
+.tyServices nav [aria-pressed='true'] {
+  color: #faf7ff;
+  background: #b09bff32;
+  box-shadow: inset 0 0 0 1px #b9acff40;
+}
+.tyServices .svFields {
+  display: grid;
+  grid-template-columns: 2fr 3fr;
+  gap: 10px;
+}
+.tyServices :is(input:not([type='file']), select, textarea) {
+  width: 100%;
+  min-width: 0;
+  border-radius: 9px;
+  border: 1px solid var(--sv-border);
+  padding: 9px 10px;
+  margin: 5px 0 0;
+  background: #0d1020aa;
+}
+.tyServices select {
+  margin: 0;
+}
+.tyServices textarea {
+  resize: vertical;
+  -webkit-text-security: disc;
+}
+.tyServices code {
+  user-select: all;
+  color: #d8c9ff;
+  font-size: 12px;
+}
+.tyServices .svPrimary {
+  margin-left: auto;
+  background: #7352bf;
+  color: #fff;
+  padding-inline: 12px;
+}
+.tyServices .svPrimary:not(:disabled):hover {
+  background: #8965d8;
+}
+.tyServices .svAccounts .svRow {
+  border-top: 1px solid var(--sv-border);
+  padding-top: 9px;
+}
+.tyServices .svAccounts .svRow > div {
+  min-width: 0;
+  flex: 1;
+}
+.tyServices :is(.svRemove, [role='alert']) {
+  color: #ffacb9;
+}
+.tyServices .svSuccess {
+  color: #71e4bf;
+}
+.tyServices .svTarget {
+  color: #ffd89a;
+}
+@media (max-width: 440px) {
+  .tyServices .svFields {
+    grid-template-columns: minmax(0, 1fr);
+  }
+  .tyServices header button {
+    padding: 5px;
+  }
+  .tyServices .svRow {
+    flex-wrap: wrap;
+  }
+  .tyServices .svRow select {
+    flex: 1;
+  }
+  .tyServices .svAccounts .svRow > div {
+    min-width: 68%;
+  }
+}

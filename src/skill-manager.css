@@ -1,0 +1,306 @@
+dialog.tySkillDialog {
+  width: min(680px, 95vw);
+  max-width: 95vw;
+  max-height: 93dvh;
+  border: 1px solid #b4a7ff45;
+  border-radius: 19px;
+  background: linear-gradient(135deg, #24253a, #15182a 72%);
+  color: #eeefff;
+  padding: 0;
+  box-shadow: 0 24px 90px #070811aa;
+  overscroll-behavior: contain;
+}
+.tySkillDialog::backdrop {
+  background: #0809158a;
+  backdrop-filter: blur(6px);
+}
+.tySkillBody {
+  padding: 17px 20px;
+  font-size: 13px;
+  line-height: 1.5;
+}
+.tySkillTitle,
+.tySkillSubtitle,
+.tySkillFoot,
+.tyCatalogSearch,
+.tyScopes,
+.tyAutoSummary,
+.tyAutoMember {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+}
+.tySkillTitle h2 {
+  margin: 0;
+  font-size: 17px;
+  color: inherit;
+}
+.tySkillTitle > svg.lucide {
+  width: 21px;
+  height: 21px;
+  color: #cbbcff;
+}
+.tySkillTitle > span,
+.tySkillSubtitle > span,
+.tySkillFoot span {
+  color: #b7bdd3;
+  font-size: 12px;
+}
+.tySkillTitle > button,
+.tySkillSubtitle > button {
+  margin-left: auto;
+  padding: 5px;
+}
+.tySkillSwitches {
+  color: #eceeff;
+  padding: 12px 13px;
+  font-size: 13px;
+  border-radius: 14px;
+  background: linear-gradient(115deg, #9580ff1c, #6a8df409);
+  border: 1px solid #b4a0ff33;
+  margin: 11px 0;
+}
+.tyAutoSummary {
+  flex-wrap: wrap;
+  gap: 4px 9px;
+}
+.tyAutoSummary > span {
+  font-size: 12px;
+  color: #c0b6ff;
+  font-variant-numeric: tabular-nums;
+}
+.tySkillSwitches .tyAutoSwitch {
+  background: #4c5269;
+  padding: 3px;
+  border-radius: 16px;
+  width: 33px;
+  height: 19px;
+  display: block;
+  flex: none;
+  margin-left: auto;
+  transition: background 0.15s;
+}
+.tySkillSwitches .tyAutoSwitch:not(:disabled):hover {
+  background: #666d88;
+}
+.tySkillSwitches .tyAutoSwitch i {
+  display: block;
+  background: #f3f1ff;
+  height: 13px;
+  width: 13px;
+  border-radius: 50%;
+  transition: transform 0.15s;
+}
+.tySkillSwitches .tyAutoSwitch[aria-checked='true'] {
+  background: #9168ec;
+}
+.tySkillSwitches .tyAutoSwitch[aria-checked='true']:not(:disabled):hover {
+  background: #a283fc;
+}
+.tySkillSwitches .tyAutoSwitch[aria-checked='true'] i {
+  transform: translateX(14px);
+}
+.tyAutoHelp,
+.tyAutoProblem {
+  margin-top: 7px;
+  color: #bdc2d8;
+  line-height: 1.5;
+  font-size: 12px;
+  overflow-wrap: anywhere;
+}
+.tyAutoProblem {
+  color: #ffbc9f;
+}
+.tyAutoMembers {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(min(100%, 158px), 1fr));
+  gap: 6px;
+  margin-top: 9px;
+}
+.tyAutoMember {
+  min-width: 0;
+  gap: 6px;
+  border: 1px solid #bfcaff1a;
+  background: #10132577;
+  border-radius: 9px;
+  padding: 8px;
+}
+.tyAutoMember > span {
+  font-size: 12px;
+  font-weight: 500;
+  overflow-wrap: anywhere;
+}
+.tyAutoMember small,
+.tyCatalogList small {
+  color: #b7bad0;
+  white-space: nowrap;
+  font-size: 11px;
+}
+.tyAutoMember .tyPinned {
+  color: #dac5ff;
+}
+.tyAutoMember .tyOn,
+.tyCatalogList small.tyOn {
+  color: #85dac6;
+}
+.tySkillSubtitle {
+  margin: 12px 0 6px;
+}
+.tySkillSubtitle button {
+  font-size: 12px;
+  color: #cfbcff;
+}
+.tyScopes {
+  flex-wrap: wrap;
+  gap: 5px;
+}
+.tyScopes button {
+  font-size: 12px;
+  padding: 6px 10px;
+  gap: 5px;
+  color: #d0d2ea;
+  border: 1px solid #a7a4cd28;
+  background: #9795d410;
+}
+.tyScopes button[aria-pressed='true'] {
+  color: #eee8ff;
+  border-color: #baafff80;
+  background: #9a80fe38;
+}
+.tyScopes small {
+  font-size: 11px;
+  color: #c0b6ff;
+}
+.tyCatalogSearch {
+  position: relative;
+  margin: 11px 0 6px;
+}
+.tyCatalogSearch svg.lucide {
+  position: absolute;
+  left: 10px;
+  pointer-events: none;
+  color: #a9b0cf;
+  height: 15px;
+}
+.tySkillDialog .tyCatalogSearch input[type='search'],
+.tySkillDialog .tyCatalogSearch select {
+  flex: 1;
+  min-width: 0;
+  padding: 8px 10px 8px 32px;
+  background: #101222aa;
+  color: #ececff;
+  border: 1px solid #b9b7dd38;
+  font-size: 13px;
+  border-radius: 9px;
+  height: 37px;
+  margin: 0;
+}
+.tySkillDialog .tyCatalogSearch select {
+  flex: none;
+  width: auto;
+  padding: 4px 10px;
+}
+.tyCatalogList {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(min(100%, 250px), 1fr));
+  align-content: start;
+  padding: 3px;
+  gap: 4px;
+  height: clamp(126px, 26dvh, 255px);
+  overflow: auto;
+  overscroll-behavior: contain;
+}
+.tyCatalogList button {
+  gap: 7px;
+  font-size: 12px;
+  min-height: 37px;
+  color: #dfe0f2;
+  text-align: left;
+  white-space: normal;
+  overflow-wrap: anywhere;
+  padding: 7px 8px;
+  border: 1px solid transparent;
+  background: #868dca0d;
+}
+.tyCatalogList button[aria-pressed='true'] {
+  border-color: #ad92ff50;
+  background: #a089fc20;
+}
+.tyCatalogList small {
+  margin-left: auto;
+}
+.tyCatalogList .tyMark {
+  display: grid;
+  place-items: center;
+  width: 15px;
+  height: 15px;
+  flex: none;
+  border: 1px solid #9b9fb766;
+  border-radius: 4px;
+}
+.tyCatalogList [aria-pressed='true'] .tyMark {
+  background: #cbbaff;
+  border-color: transparent;
+  color: #151429;
+}
+.tyCatalogList .tyMark svg.lucide {
+  width: 12px;
+  height: 12px;
+  stroke-width: 3;
+}
+.tyNoSkill {
+  grid-column: 1/-1;
+  text-align: center;
+  color: #a5adcb;
+  padding: 30px 0;
+}
+.tySkillFoot {
+  border-top: 1px solid #9398c733;
+  padding-top: 11px;
+  margin-top: 9px;
+}
+.tySkillFoot button {
+  margin-left: auto;
+  padding: 6px 18px;
+  background: #c5b6ff;
+  color: #1c1532;
+  font-weight: 600;
+}
+.tySkillFoot button:not(:disabled):hover {
+  background: #d1c5ff;
+  color: #1c1532;
+}
+@media (max-width: 550px) {
+  .tySkillBody {
+    padding: 11px 12px;
+  }
+  .tySkillSwitches {
+    padding: 10px;
+  }
+  .tyAutoMembers {
+    grid-template-columns: repeat(auto-fit, minmax(min(100%, 125px), 1fr));
+  }
+  .tyAutoMember {
+    gap: 4px;
+    padding: 6px;
+  }
+  .tyAutoSummary > span {
+    order: 3;
+    flex-basis: 100%;
+  }
+  .tyScopes button {
+    padding: 5px 7px;
+  }
+  .tySkillDialog .tyCatalogSearch select {
+    padding: 4px;
+  }
+  .tySkillTitle h2 {
+    font-size: 15px;
+  }
+  .tySkillTitle {
+    gap: 5px;
+  }
+  .tySkillDialog .tyCatalogSearch input[type='search'] {
+    font-size: 16px;
+  }
+}

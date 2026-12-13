@@ -1,0 +1,83 @@
+.teamPresets .teamCurrent {
+  border: 1px solid #47405f;
+  border-radius: 14px;
+  background: linear-gradient(120deg, #2c263f, #222431);
+  padding: 16px;
+}
+.teamCurrent b {
+  display: flex;
+  gap: 9px;
+  align-items: center;
+  font-size: 14px;
+  font-weight: 550;
+  color: #dacfff;
+}
+.teamLine,
+.teamRoster,
+.teamRoster span {
+  display: flex;
+  gap: 8px;
+  align-items: center;
+}
+.teamLine > input,
+.teamLine > select,
+.teamLine > div {
+  flex: 1;
+  min-width: 0;
+}
+.teamLine > input,
+.teamLine > select {
+  padding: 8px 10px;
+  font-size: 13px;
+}
+.teamLine > button {
+  font-size: 13px;
+  padding: 8px 12px;
+  gap: 6px;
+}
+.teamCurrent button {
+  background: #443566;
+  color: #e0d6ff;
+}
+.teamEntry {
+  padding: 12px 2px;
+  border-top: 1px solid #363744;
+  overflow-wrap: anywhere;
+}
+.teamEntry strong {
+  display: block;
+  font-size: 14px;
+}
+.teamEntry small {
+  display: block;
+  font-size: 12px;
+  color: #a5a4b4;
+  margin-top: 4px;
+}
+.teamRoster {
+  margin: 11px 0 14px;
+  flex-wrap: wrap;
+}
+.teamRoster span {
+  color: #d2d2df;
+  font-size: 12px;
+  padding: 5px 9px;
+  background: #171823;
+  border: 1px solid #383944;
+  border-radius: 7px;
+  overflow-wrap: anywhere;
+}
+.teamEntry .teamRoster {
+  margin-bottom: 0;
+}
+.teamPresets p {
+  font-size: 12px;
+}
+@media (max-width: 420px) {
+  .teamLine > button {
+    padding: 8px;
+  }
+  .teamLine > button.primary svg {
+    display: none;
+  }
+}

@@ -1,0 +1,65 @@
+.opDesk {
+  width: min(650px, 94vw);
+  font-size: 14px;
+}
+.opDesk header small { margin-right: auto; padding: 0 12px; max-width: 48%; white-space: nowrap; overflow: hidden; text-overflow: ellipsis }
+.opDesk small { color: #b9bed7; font-size: 12px; line-height: 1.65 }
+.opDesk p { line-height: 1.65; color: #c3c6dc }
+.opDesk nav, .opLaunchers { display: grid; grid-template-columns: repeat(4,minmax(0,1fr)); gap: 5px }
+.opDesk nav { padding: 4px; background: #101222; border-radius: 11px }
+.opDesk nav button, .app .opLaunchers button {
+  padding: 8px 4px; gap: 6px; font-size: 13px; justify-content: center; color: #d3d4e7;
+}
+.opDesk nav [aria-pressed=true] { color: #fff; background: #423d68 }
+.opDesk .opEmpty { text-align:center; padding: 20px }
+.opDesk .opRow { background: #ffffff06; border: 1px solid var(--line); padding: 12px; border-radius: 12px; margin-top: 10px }
+.opDesk .opMeta, .opDesk .opFooter, .opDesk .opActions { display: flex; align-items: center; justify-content: space-between; gap: 5px; flex-wrap: wrap }
+.opDesk .opMeta + .opMeta { margin-top: 5px }
+.opDesk code { color: #adaec8; font: 12px/1.6 Consolas,monospace; overflow-wrap: anywhere }
+.opDesk .opActions button { font-size: 12px; color: #d1c3ff; padding: 4px 6px; background: #c7b6ff10 }
+.opDesk .opActions svg { width: 13px; height: 13px }
+.opDesk [data-state] { display: flex; align-items: center; gap: 6px; color: #becaff; font-size: 12px }
+.opDesk :is([data-state=ok],[data-state=done]) { color: var(--green) }
+.opDesk :is([data-state=warn],[data-state=interrupted]) { color: #fed197 }
+.opDesk :is([data-state=failed],[data-state=error],[role=alert]) { color: #ffa99b }
+.opDesk [role=alert] code { display:block; user-select: all; margin-top: 5px }
+.opDesk .opCheck { display:grid; align-items:center; grid-template-columns: 76px 110px 1fr; padding: 9px 0; border-top:1px solid var(--line) }
+.opDesk .opCheck b { font-size:13px }
+.opDesk .opLimits label { display:flex; align-items:center; justify-content:space-between; gap: 12px; padding: 14px 0; border-top:1px solid var(--line) }
+.opDesk .opLimits small { display:block; max-width: 320px }
+.opDesk .opLimits input { width: min(131px,36vw); margin: 0 }
+.opDesk .opPreview { margin-top: 12px; border: 1px solid var(--line); border-radius: 12px; padding: 12px; background: #ffffff06; overflow-wrap:anywhere }
+.opDesk .opPreview h3 { font-size: 14px; margin: 0 }
+.opDesk .opPreview b { font-size: 13px; color: #d3c6ff }
+.opDesk .opPreview small { max-width: none }
+.opDesk .opPreview ol { list-style: none; margin: 8px 0; padding: 0 6px 0 0; max-height: min(250px, 32dvh); overflow-y: auto }
+.opDesk .opStage, .opDesk .opRoute { display: grid; grid-template-columns: 88px minmax(0,1fr); gap: 8px; font-size: 12px; line-height: 1.7 }
+.opDesk .opStage { border-top: 1px solid var(--line); padding: 5px 0 }
+.opDesk .opStage > span { color: #c8bafa }
+.opDesk .opRoute { grid-template-columns: 120px minmax(0,1fr) }
+.opDesk .opRoute code { color: #c6cae0 }
+.opDesk .opFooter { margin-top:10px }
+.opDesk pre { tab-size: 5; margin: 5px 0 12px }
+.app .opLaunchers { grid-template-columns: repeat(2,minmax(0,1fr)); gap: 7px; margin-top:10px }
+.app .opLaunchers button { border:1px solid var(--line); background:#10112285 }
+.app .opLaunchers button:hover { background: #383959 }
+.app .opLaunchers button svg { color:#c0b3fa; width:15px; height:15px }
+.app .opLaunchers button:first-child { color:#f5f5ff; background:#6a5c9f42 }
+.app .sendScope { padding: 3px 8px; font-size: 12px; color: #cac8e6; gap:6px; max-width: 100%; background:#131425cd }
+.app .sendScope span { text-overflow:ellipsis; white-space:nowrap; overflow:hidden }
+.app .sendScope:hover { background:#312e48 }
+.app .sendScope svg { flex-shrink: 0; height:14px; width:14px }
+.opAudience .row { margin:6px 0; font-size:13px; flex-wrap:wrap; justify-content:space-between; overflow-wrap:anywhere }
+.opAudience .row span { color:#bbb6d5 }
+@media(max-width:540px){
+  .opDesk .dialogInner { padding:14px }
+  .opDesk nav button { flex-direction: column; font-size: 12px; padding:7px 0 }
+  .opDesk nav { gap:2px }
+  .opDesk .opCheck { grid-template-columns:80px 1fr }
+  .opDesk .opCheck small { grid-column: 2 }
+  .opDesk .opMeta code { font-size: 11px }
+  .opDesk .opLimits input { font-size:13px; padding:7px }
+  .opDesk .opStage { grid-template-columns: 56px minmax(0,1fr) }
+  .opDesk .opRoute { grid-template-columns: minmax(0,1fr); gap: 0 }
+  .opDesk .opRoute + .opRoute { margin-top: 4px }
+}

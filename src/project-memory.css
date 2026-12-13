@@ -1,0 +1,36 @@
+dialog.tyMemory {
+  width: min(620px, 94vw);
+  max-height: 92dvh;
+  overflow: auto;
+  background: #191c2b;
+  color: #f3f2ff;
+  border: 1px solid #b5a5ed4f;
+  font-size: 14px;
+}
+.tyMemory::backdrop { background: #07081799; backdrop-filter: blur(7px) }
+.tyMemoryBody {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  gap: 12px;
+  padding: clamp(14px, 4vw, 22px);
+  overflow-wrap: anywhere;
+}
+.tyMemory :is(header, h2, .tyMemoryBar) { display: flex; align-items: center; gap: 8px; flex-wrap: wrap }
+.tyMemory h2 { font-size: 18px; margin: 0 auto 0 0 }
+.tyMemory :is(p, small) { color: #c5cbe2; margin: 0 auto 0 0; line-height: 1.6 }
+.tyMemory [role="alert"] { color: #ffbba8 }
+.tyMemory textarea {
+  display: block;
+  box-sizing: border-box;
+  width: 100%;
+  min-height: 130px;
+  height: min(34dvh, 330px);
+  padding: 12px;
+  resize: vertical;
+  border: 1px solid #b8badd52;
+  border-radius: 10px;
+  background: #0d1021;
+  color: inherit;
+  font: 14px/1.6 ui-monospace, monospace;
+}
+.tyMemory textarea:focus-visible { outline: 2px solid #bfa5fa; outline-offset: 1px }

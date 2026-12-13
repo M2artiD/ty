@@ -1,0 +1,31 @@
+{
+  "name": "team-yield",
+  "private": true,
+  "version": "2.0.0-preview.3",
+  "bin": {
+    "ty": "./cli.mjs",
+    "hiveflow": "./cli.mjs"
+  },
+  "type": "module",
+  "engines": {
+    "node": ">=22.13"
+  },
+  "scripts": {
+    "build": "vite build",
+    "cli": "node cli.mjs --cli",
+    "gui": "node cli.mjs --gui --mode single --provider codex",
+    "start": "node server/index.mjs",
+    "ty": "node cli.mjs"
+  },
+  "dependencies": {
+    "@lobehub/icons-static-svg": "1.107.0",
+    "lucide-react": "1.90.0",
+    "react": "19.3.1",
+    "react-dom": "19.3.1",
+    "react-markdown": "10.1.0"
+  },
+  "devDependencies": {
+    "vite": "7.3.8"
+  },
+  "description": "ty · Team Yield"
+}

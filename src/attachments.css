@@ -1,0 +1,220 @@
+.tyFiles,
+.tySentFiles {
+  min-width: 0;
+  max-width: 100%;
+  white-space: normal;
+  line-height: 1.45;
+}
+.tyFiles {
+  margin: 1px 0 7px;
+  font-size: 12px;
+}
+.tyFileStrip,
+.tySentFiles {
+  display: flex;
+  gap: 7px;
+  overflow: auto;
+  overscroll-behavior: contain;
+  padding: 2px 0 4px;
+}
+.tySentFiles {
+  flex-wrap: wrap;
+  overflow: visible;
+  margin: 7px 0 1px;
+}
+.tyFileCard {
+  flex: 0 0 auto;
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  max-width: min(227px, 100%);
+  min-width: 0;
+  border: 1px solid #b7c5ff2e;
+  border-radius: 11px;
+  padding: 6px 7px;
+  color: #e5eaff;
+  background: #8795e315;
+}
+.tyFileIcon {
+  display: grid;
+  place-items: center;
+  border-radius: 7px;
+  overflow: hidden;
+  width: 33px;
+  height: 33px;
+  color: #a5c4ff;
+  background: #85aeff28;
+  flex: none;
+}
+.tyFileIcon img {
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+}
+.tyFileIcon.tyFile-archive {
+  color: #ffd398;
+  background: #ffb4571f;
+}
+.tyFileIcon.tyFile-pdf {
+  color: #ffa6a6;
+  background: #ff656821;
+}
+.tyFileDesc {
+  display: grid;
+  min-width: 0;
+  gap: 1px;
+}
+.tyFileDesc b {
+  font-size: 13px;
+  font-weight: 550;
+  white-space: nowrap;
+  text-overflow: ellipsis;
+  overflow: hidden;
+}
+.tyFileDesc span {
+  font-size: 11px;
+  color: #bdc5df;
+  overflow-wrap: anywhere;
+}
+.tySentFiles .tyFileCard {
+  max-width: min(100%, 380px);
+  flex-basis: auto;
+  background: #0f15234f;
+  padding-right: 11px;
+}
+.tySentFiles .tyFileDesc b {
+  white-space: normal;
+  overflow-wrap: anywhere;
+}
+.tyFiles .tyFileCard button,
+.tyFiles .tyFileError button {
+  border-radius: 7px;
+  color: inherit;
+  width: 25px;
+  height: 25px;
+  padding: 4px;
+  flex: none;
+}
+.tyFiles .tyFileCard button svg,
+.tyFiles .tyFileError button svg {
+  width: 14px;
+  height: 14px;
+}
+.tyFiles .tyFileCard button:not(:disabled):hover {
+  background: #ff7d7d20;
+  color: #ffabab;
+}
+.tyFileInfo,
+.tyFileError,
+.tyFileLoading,
+.tyTopicHead {
+  display: flex;
+  align-items: center;
+  gap: 4px 12px;
+}
+.tyFileInfo {
+  color: #b8c4e3;
+  font-size: 12px;
+  flex-wrap: wrap;
+}
+.tyFileInfo span:first-child {
+  font-variant-numeric: tabular-nums;
+  color: #d4d8fa;
+}
+.tyFileError {
+  margin-top: 3px;
+  color: #ffb2b2;
+  justify-content: space-between;
+  overflow-wrap: anywhere;
+}
+.tyTopicHead {
+  justify-content: space-between;
+  margin-top: -4px;
+}
+.codexRoom .tyTopicHead .tyAttachButton {
+  padding: 4px 8px;
+  color: #d3caff;
+  font-size: 12px;
+  background: #ab99ff18;
+  border: 1px solid #ab99ff30;
+}
+.codexRoom .tyFiles {
+  margin-bottom: 10px;
+}
+.app .tray .tyAttachButton {
+  flex: none;
+  color: #c2cee9;
+}
+.tyFileLoading svg {
+  animation: tyFileSpin 0.9s linear infinite;
+}
+@keyframes tyFileSpin {
+  to {
+    transform: rotate(360deg);
+  }
+}
+@media (prefers-reduced-motion: reduce) {
+  .tyFileLoading svg {
+    animation: none;
+  }
+}
+.app main[data-files-hover] .composer,
+dialog.codexRoom[data-files-hover] .crBody {
+  outline: 2px dashed #c4b3ff;
+  outline-offset: -3px;
+  background: #2a2950f2;
+}
+.app main[data-files-hover] .composer:before,
+dialog.codexRoom[data-files-hover] .tyTopicHead:after {
+  content: '松开添加附件';
+  color: #e7dfff;
+  font-size: 13px;
+  font-weight: 600;
+}
+.app main[data-files-hover] .composer:before {
+  display: block;
+  padding: 8px 0 0 3px;
+}
+@media (max-width: 620px) {
+  .tyFileCard {
+    padding: 5px;
+    gap: 6px;
+  }
+  .tyFileDesc b {
+    font-size: 12px;
+  }
+  .tyFileInfo {
+    font-size: 11px;
+    gap: 1px 7px;
+  }
+  .tyFileIcon {
+    width: 28px;
+    height: 28px;
+  }
+  .app .tray .trayLeft {
+    gap: 3px;
+  }
+  .app .tray .trayLeft .trayIcon {
+    padding-inline: 3px;
+  }
+  .app .tray .trayLeft .chooseAgent {
+    max-width: max(54px, calc(100vw - 300px));
+    min-width: 48px;
+  }
+}
+@media (max-width: 365px) {
+  .app .tray .trayEnd {
+    gap: 4px;
+  }
+  .app .tray .trayEnd button {
+    padding-inline: 6px;
+  }
+  .app .tray .trayLeft {
+    gap: 2px;
+  }
+}
+@media (max-height: 480px) {
+  .app .composer:has(.tyFiles) textarea {
+    max-height: 21vh;
+  }
+}

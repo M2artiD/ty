@@ -1,0 +1,46 @@
+.codexProfiles {
+  padding: 14px;
+  border: 1px solid #494065;
+  background: #262334;
+  border-radius: 12px;
+}
+.codexProfiles .profileHeading,
+.codexProfiles .codexRow {
+  display: flex;
+  gap: 8px;
+  align-items: center;
+  flex-wrap: wrap;
+}
+.codexProfiles .profileHeading b,
+.codexProfiles .codexRow > div {
+  flex: 1;
+  min-width: 94px;
+  overflow-wrap: anywhere;
+}
+.codexProfiles button {
+  font-size: 12px;
+  padding: 7px 8px;
+  gap: 5px;
+}
+.codexProfiles button svg.lucide {
+  width: 14px;
+  height: 14px;
+}
+.codexProfiles .profileAdd {
+  color: #d3c7ff;
+  background: #443864;
+}
+.codexProfiles .codexRow {
+  padding: 10px 0;
+  font-size: 13px;
+  border-top: 1px solid #433a54;
+}
+.codexProfiles small {
+  display: block;
+  font-size: 12px;
+  margin-top: 5px;
+  color: #bdb9d2;
+}
+.codexProfiles p:last-child {
+  margin-bottom: 0;
+}

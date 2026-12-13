@@ -1,0 +1,535 @@
+dialog.codexRoom {
+  width: min(580px, 94vw);
+  max-width: 94vw;
+  max-height: 92dvh;
+  color: #ecedff;
+  border: 1px solid #b3aeeb45;
+  border-radius: 21px;
+  box-shadow: 0 30px 100px #060810a6;
+  background: radial-gradient(100% 60% at 20% 0%, #38375780, transparent), #191a2afa;
+  overscroll-behavior: contain;
+}
+dialog.codexRoom::backdrop {
+  background: #06081293;
+  backdrop-filter: blur(7px);
+}
+.codexRoom .crBody {
+  padding: 18px 22px 21px;
+  overflow-wrap: anywhere;
+}
+.codexRoom .crLine,
+.codexRoom .crTabs {
+  display: flex;
+  align-items: center;
+  gap: 9px;
+}
+.codexRoom h2 {
+  font-size: 18px;
+  line-height: 1.4;
+  margin: 0;
+  white-space: nowrap;
+}
+.codexRoom .crProject,
+.codexRoom .crAccount b,
+.codexRoom .crSeats b {
+  min-width: 0;
+  white-space: nowrap;
+  text-overflow: ellipsis;
+  overflow: hidden;
+}
+.codexRoom .crProject {
+  margin-right: auto;
+  color: #acaec8;
+  font-size: 13px;
+}
+.codexRoom .crTabs {
+  margin: 15px 0 17px;
+  border-radius: 12px;
+  padding: 4px;
+  background: #0e102297;
+  border: 1px solid #ffffff10;
+}
+.codexRoom .crTabs button {
+  flex: 1;
+}
+.codexRoom .crTabs button[aria-pressed='true'],
+.codexRoom .crModes button[aria-pressed='true'] {
+  background: #a596ff2e;
+  color: #efeaff;
+  box-shadow: inset 0 0 0 1px #baa9ff4a;
+}
+.codexRoom p {
+  margin: 5px 0 10px;
+  color: #b7b9d1;
+  line-height: 1.55;
+}
+.codexRoom .crAdd > label,
+.codexRoom .crTopic {
+  color: #ecedff;
+  font-size: 14px;
+  font-weight: 600;
+}
+.codexRoom input:not([type='file']),
+.codexRoom textarea {
+  display: block;
+  min-width: 0;
+  margin: 0;
+  width: 100%;
+  background: #0c0e1d80;
+  border: 1px solid #bdbdf02e;
+  border-radius: 10px;
+  padding: 9px 11px;
+  font-size: 14px;
+  font-weight: 400;
+  line-height: 1.5;
+}
+.codexRoom input::placeholder,
+.codexRoom textarea::placeholder {
+  color: #9498b3;
+}
+.codexRoom textarea {
+  margin: 7px 0 10px;
+  resize: vertical;
+  max-height: 22dvh;
+}
+.codexRoom button.crLogin,
+.codexRoom button.crPrimary {
+  background: #bbaaff;
+  color: #211835;
+  font-weight: 600;
+  padding: 9px 16px;
+  border-radius: 10px;
+}
+.codexRoom button.crLogin {
+  color: #171924;
+  background: #e7e8f6;
+}
+.codexRoom .crLogin .logo {
+  filter: none;
+}
+.codexRoom button.crLogin:not(:disabled):hover,
+.codexRoom button.crPrimary:not(:disabled):hover {
+  color: #181529;
+  background: #d6cbff;
+}
+.codexRoom .crHint,
+.codexRoom .crDirectory,
+.codexRoom .crModes {
+  color: #b5b8d1;
+  font-size: 12px;
+  gap: 6px;
+  flex-wrap: wrap;
+}
+.codexRoom .crHint {
+  margin-top: 5px;
+}
+.codexRoom .crHint span,
+.codexRoom .crDirectory span,
+.codexRoom .crAccount b,
+.codexRoom .crAccount > div,
+.codexRoom .crPending span,
+.codexRoom footer p {
+  margin-right: auto;
+}
+.codexRoom .crHint button,
+.codexRoom .crDirectory button,
+.codexRoom .crModes button {
+  color: #cbbbff;
+  font-size: 13px;
+  padding: 5px 8px;
+  gap: 5px;
+}
+.codexRoom .crModes span {
+  margin-left: auto;
+}
+.codexRoom .crSeats {
+  margin-top: 12px;
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 8px;
+}
+.codexRoom .crSeats button {
+  padding: 8px 10px;
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) auto;
+  text-align: left;
+  gap: 2px;
+  color: #eeebff;
+  background: #ada2ff16;
+  border: 1px solid #b4aff837;
+}
+.codexRoom .crSeats button:disabled {
+  background: transparent;
+  border-style: dashed;
+  opacity: 0.72;
+}
+.codexRoom .crSeats small {
+  color: #c1b4ee;
+  grid-column: span 2;
+}
+.codexRoom .crSeats svg.lucide {
+  width: 13px;
+  color: #b9bad5;
+}
+.codexRoom .crDirectory {
+  margin: 16px 0 9px;
+}
+.codexRoom .crSearch {
+  position: relative;
+}
+.codexRoom .crSearch input:not([type='file']) {
+  font-size: 13px;
+  width: 148px;
+  padding: 5px 8px 5px 28px;
+}
+.codexRoom .crSearch svg {
+  width: 14px;
+  color: #a9abc3;
+  position: absolute;
+  top: 50%;
+  transform: translateY(-50%);
+  left: 9px;
+}
+.codexRoom .crList {
+  max-height: clamp(114px, 21dvh, 208px);
+  overflow-y: auto;
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  gap: 4px;
+  border-block: 1px solid #ffffff16;
+  padding: 5px 0;
+}
+.codexRoom .crLine.crAccount {
+  padding: 8px 10px;
+  text-align: left;
+  font-size: 13px;
+  border-radius: 9px;
+}
+.codexRoom .crAccount button,
+.codexRoom .crPending button {
+  padding: 5px 8px;
+  font-size: 13px;
+  background: #ffffff0b;
+  border: 1px solid #ffffff15;
+}
+.codexRoom .crAccount[aria-pressed='true'] {
+  background: #a795ff14;
+  color: #edeaff;
+}
+.codexRoom .crAccount small {
+  color: #aaacc6;
+  font-size: 12px;
+  flex: none;
+  white-space: normal;
+}
+.codexRoom .crAccount small.crReady {
+  color: #87e6c3;
+}
+.codexRoom .crIndex {
+  display: grid;
+  place-items: center;
+  width: 19px;
+  height: 19px;
+  font-size: 12px;
+  font-weight: 600;
+  border-radius: 6px;
+  border: 1px solid #ffffff38;
+  flex: none;
+}
+.codexRoom [aria-pressed='true'] .crIndex {
+  background: #c3b3ff;
+  color: #291b4b;
+}
+.codexRoom .crPending {
+  font-size: 13px;
+  color: #e2d4ff;
+  margin-top: 10px;
+  border-radius: 12px;
+  border: 1px solid #b396ff40;
+  background: #b49aff0d;
+  padding: 8px 10px;
+}
+.codexRoom .crPending > .crLine {
+  flex-wrap: wrap;
+  gap: 6px;
+}
+.codexRoom .crPending input[data-link-fallback] {
+  margin-top: 6px;
+  font:
+    12px/1.5 Consolas,
+    monospace;
+}
+.codexRoom .crHealthBadge {
+  border-radius: 20px;
+  padding: 1px 7px;
+  background: #abb2d61a;
+  color: #c2c7e0;
+  font-size: 11px;
+  white-space: nowrap;
+}
+.codexRoom .crHealthBadge[data-health-state='ok'] {
+  background: #62cfa620;
+  color: #90eed3;
+}
+.codexRoom
+  .crHealthBadge:is(
+    [data-health-state='limited'],
+    [data-health-state='unavailable'],
+    [data-health-state='signed-out']
+  ) {
+  background: #ff955b18;
+  color: #ffba90;
+}
+dialog.codexRoom.crManaging {
+  width: min(712px, 94vw);
+}
+.codexRoom .crLoginForm {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) auto auto;
+}
+.codexRoom .crDirectory select {
+  font: inherit;
+  width: auto;
+  margin: 0;
+  max-width: 100%;
+  background: #0c0e1d80;
+  border: 1px solid #bdbdf02e;
+  border-radius: 10px;
+  padding: 5px 7px;
+  min-height: 32px;
+  color: #dddff8;
+}
+.codexRoom.crManaging .crList {
+  max-height: clamp(171px, 34dvh, 378px);
+  overscroll-behavior: contain;
+  padding: 8px 0;
+  gap: 8px;
+}
+.codexRoom .crRecord {
+  border: 1px solid #ffffff10;
+  background: #11122677;
+  border-radius: 12px;
+  padding: 10px 12px;
+  font-size: 14px;
+}
+.codexRoom .crRecordTop,
+.codexRoom .crRecordName,
+.codexRoom .crRecord .crTools,
+.codexRoom .crFacts {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  min-width: 0;
+  gap: 6px;
+}
+.codexRoom .crRecordName b {
+  margin: 0;
+  max-width: 15em;
+}
+.codexRoom .crRecordTop .crTools {
+  margin: 0 0 0 auto;
+}
+.codexRoom .crTools button {
+  padding: 4px 7px;
+  gap: 4px;
+}
+.codexRoom .crTools svg {
+  width: 15px;
+}
+.codexRoom button.crProbe {
+  color: #d9cbff;
+  background: #b196ff17;
+  border: 1px solid #c1aeff32;
+}
+.codexRoom button.crProbe:not(:disabled):hover {
+  background: #cbb6ff30;
+}
+.codexRoom .crHealth {
+  margin-top: 6px;
+  color: #c8c9dd;
+  font-size: 12px;
+}
+.codexRoom .crHealth .crPlan {
+  color: #d3c3ff;
+  margin-right: 7px;
+  text-transform: capitalize;
+}
+.codexRoom .crChecked {
+  margin-left: auto;
+  color: #abaec8;
+}
+.codexRoom .crQuotas {
+  margin-top: 7px;
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(min(100%, 180px), 1fr));
+  gap: 9px 20px;
+}
+.codexRoom .crWindow strong {
+  margin-left: auto;
+  font-weight: 600;
+  color: #e7e9fc;
+}
+.codexRoom .crWindow progress:not([hidden]) {
+  appearance: none;
+  display: block;
+  margin: 4px 0 3px;
+  border: 0;
+  border-radius: 8px;
+  background: #33354f;
+  height: 5px;
+  width: 100%;
+  overflow: hidden;
+  --crBar: #9c8bf5;
+}
+.codexRoom .crWindow progress.crLow:not([hidden]) {
+  --crBar: #ed996e;
+}
+.codexRoom .crWindow progress::-webkit-progress-bar {
+  background: #33354f;
+}
+.codexRoom .crWindow progress::-webkit-progress-value {
+  background: var(--crBar);
+  border-radius: 8px;
+}
+.codexRoom .crWindow progress::-moz-progress-bar {
+  background: var(--crBar);
+  border-radius: 8px;
+}
+.codexRoom .crRecord .crWindow small {
+  display: block;
+  max-width: none;
+  font-size: 11px;
+}
+.codexRoom.crManaging footer p {
+  font-size: 12px;
+}
+.codexRoom p[role] {
+  margin: 10px 0 0;
+  color: #ffcf92;
+}
+.codexRoom p[role='alert'] {
+  color: #ffadb8;
+}
+.codexRoom footer {
+  margin-top: 14px;
+}
+.codexRoom footer .crPrimary {
+  margin-left: auto;
+}
+.codexRoom footer.crLine p {
+  margin-block: 0;
+}
+@media (max-width: 640px) {
+  .codexRoom .crLoginForm {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    gap: 6px;
+  }
+  .codexRoom .crLoginForm > input {
+    grid-column: span 2;
+  }
+  .codexRoom .crLoginForm > button {
+    font-size: 13px;
+    gap: 4px;
+    padding: 8px 4px;
+  }
+  .codexRoom.crManaging .crSearch {
+    flex: 1;
+    min-width: 132px;
+  }
+  .codexRoom.crManaging .crSearch input:not([type='file']) {
+    width: 100%;
+  }
+  .codexRoom .crRecordName b {
+    max-width: 100%;
+  }
+  .codexRoom .crPending .crLine > span {
+    flex-basis: 100%;
+  }
+}
+@media (max-width: 480px) {
+  .codexRoom .crBody {
+    padding: 12px 13px 14px;
+  }
+  .codexRoom .crTabs {
+    gap: 3px;
+    margin: 10px 0 14px;
+  }
+  .codexRoom button {
+    padding: 7px 6px;
+    gap: 5px;
+    font-size: 13px;
+  }
+  .codexRoom .crAdd form {
+    flex-wrap: wrap;
+  }
+  .codexRoom .crLogin,
+  .codexRoom .crSearch,
+  .codexRoom .crSearch input:not([type='file']) {
+    width: 100%;
+  }
+  .codexRoom .crHint button {
+    margin-left: -6px;
+  }
+  .codexRoom .crSeats {
+    gap: 4px;
+  }
+  .codexRoom .crSeats button {
+    padding: 6px 5px;
+    font-size: 12px;
+  }
+  .codexRoom .crSeats small {
+    font-size: 11px;
+  }
+  .codexRoom .crDirectory {
+    margin-top: 10px;
+  }
+  .codexRoom .crLine.crAccount {
+    padding: 7px 5px;
+    gap: 5px;
+  }
+  .codexRoom .crAccount small {
+    flex: 0 1 auto;
+    max-width: 10em;
+  }
+  .codexRoom .crAccount > div small {
+    max-width: none;
+  }
+  .codexRoom .crRecord {
+    padding: 7px 9px;
+  }
+  .codexRoom .crRecordTop .crTools {
+    flex-basis: 100%;
+  }
+  .codexRoom .crChecked {
+    margin-left: 0;
+  }
+  .codexRoom.crManaging .crDirectory > span {
+    flex: 1 1 90px;
+  }
+  .codexRoom .crAdd p {
+    font-size: 12px;
+  }
+  .codexRoom .crAccount .crHealthBadge {
+    padding: 1px 5px;
+    font-size: 10px;
+  }
+  .codexRoom .crModes span {
+    font-size: 11px;
+  }
+}
+@media (max-height: 720px) {
+  .codexRoom .crTabs {
+    margin: 8px 0;
+  }
+  .codexRoom .crDirectory,
+  .codexRoom .crSeats,
+  .codexRoom footer {
+    margin-top: 7px;
+  }
+  .codexRoom footer p {
+    margin: 0 0 6px;
+  }
+  .codexRoom .crList {
+    max-height: 114px;
+  }
+}

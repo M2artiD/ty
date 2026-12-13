@@ -1,0 +1,38 @@
+.meter .tyUsageGroups {
+  margin: 14px 0;
+  font-size: 12px;
+  line-height: 1.6;
+  overflow-wrap: anywhere;
+}
+.tyUsageGroups > summary {
+  min-height: 40px;
+  color: var(--violet);
+}
+.tyUsageGroups > summary:focus-visible {
+  outline: 2px solid var(--violet);
+  border-radius: 9px;
+}
+.tyUsageGroups > p {
+  margin: 0 11px 10px;
+  color: var(--muted);
+}
+.tyUsageGroups > ul {
+  margin: 0 11px;
+  padding: 0;
+  list-style: none;
+}
+.tyUsageGroups li {
+  border-top: 1px solid var(--line);
+  padding: 9px 0;
+}
+.tyUsageGroups .tyGroupCount {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: space-between;
+  column-gap: 8px;
+  padding-top: 2px;
+}
+.tyUsageGroups strong {
+  color: var(--violet);
+  font-weight: 600;
+}
