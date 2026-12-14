@@ -288,10 +288,48 @@ export function requestFor(p, model, prompt, images = []) {
   return { url: p.base + endpoint, headers, body }
 }
 
+// An HTTP receipt is not a completed turn. Some compatible endpoints omit
+// finish metadata; keep accepting their text, but honor explicit stop states.
+// Do not echo provider error bodies or start a continuation/tool call here.
+function nonFinalReason(obj) {
+  const finish = obj.choices?.[0]?.finish_reason
+  const stop = obj.stop_reason
+  const code = obj.error?.code || obj.error?.type
+  if (code === 'insufficient_quota' || code === 'usage_limit_reached') return '上游报告额度不足，请核对当前账号'
+  if (code === 'rate_limit_exceeded' || code === 'rate_limit_error') return '上游限流，请稍后再试'
+  if (obj.error || obj.status === 'failed') return '上游执行失败，未交付结果'
+  if (obj.status === 'cancelled') return '上游已取消本次请求'
+  if (obj.status === 'queued' || obj.status === 'in_progress')
+    return '上游尚未完成，请核对任务状态，ty 未自动重发'
+  if (finish === 'content_filter' || obj.incomplete_details?.reason === 'content_filter')
+    return '上游内容过滤中断了输出，答案不完整'
+  if (stop === 'refusal' || obj.choices?.[0]?.message?.refusal) return '模型拒绝了本次请求'
+  if (stop === 'pause_turn') return '上游已暂停，ty 未自动续发'
+  // A completed Responses function call means arguments are ready, not that
+  // the client has run it. Completed hosted calls (e.g. web search) are distinct.
+  const clientCall = Array.isArray(obj.output) &&
+    obj.output.some((item) => item?.type === 'function_call' || item?.type === 'custom_tool_call')
+  if (clientCall || stop === 'tool_use' || finish === 'tool_calls' || finish === 'function_call')
+    return '模型仍在等待工具结果，此文本接口不会执行工具'
+  if (
+    stop === 'max_tokens' || stop === 'model_context_window_exceeded' ||
+    finish === 'length' || obj.incomplete_details?.reason === 'max_output_tokens'
+  ) return '模型输出达到限制，答案不完整'
+  if (obj.status === 'incomplete') return '上游返回了不完整的答案'
+  if (Array.isArray(obj.output)) {
+    for (const item of obj.output) {
+      if (item?.type !== 'message') continue
+      if (item.status === 'incomplete' || item.status === 'in_progress') return '上游返回了不完整的消息'
+      if (Array.isArray(item.content) && item.content.some((part) => part?.type === 'refusal'))
+        return '模型拒绝了本次请求'
+    }
+  }
+}
+
 export async function runAPI({ provider, model, prompt, signal, update, images = [], selector }) {
   const { url, headers, body } = requestFor(provider, model, prompt, selector ? [] : images)
   const options = { headers, body: JSON.stringify(body), method: 'POST', signal }
-  let stream, status
+  let stream, status, retryAfter
   if (provider.strictH1) {
     const { requestH1 } = await import('./http1.mjs')
     stream = await requestH1(url, {
@@ -300,12 +338,14 @@ export async function runAPI({ provider, model, prompt, signal, update, images =
       onTransport: transportReporter(update),
     })
     status = stream.statusCode
+    retryAfter = stream.headers['retry-after']
   } else {
     const res = await fetch(url, { ...options, redirect: 'error' }).catch(() => {
       throw Error('无法连接 ' + provider.name + '，请检查网络或本地服务是否已启动')
     })
     stream = res.body
     status = res.status
+    retryAfter = res.headers.get('retry-after')
   }
   if (status < 200 || status >= 300) {
     if (provider.strictH1) stream.destroy()
@@ -315,7 +355,9 @@ export async function runAPI({ provider, model, prompt, signal, update, images =
       401: '请检查密钥',
       403: '请检查账号权限',
       404: '请确认模型已开通或已下载',
-      429: '请检查额度或稍后再试',
+      429: /^[1-9][0-9]{0,7}$/.test(retryAfter)
+        ? '上游建议等待 ' + retryAfter + ' 秒再试，ty 未自动重发'
+        : '请检查限流或额度，ty 未自动重发',
     }
     if (!selector && images.length && [400, 413, 415, 422].includes(status))
       throw Error('HTTP ' + status + ' · 图片请求被拒绝，请检查模型的视觉能力和附件限制')
@@ -333,29 +375,27 @@ export async function runAPI({ provider, model, prompt, signal, update, images =
   } catch {
     throw Error('未收到有效的 JSON 响应，请检查服务地址')
   }
+  if (!obj || typeof obj !== 'object' || Array.isArray(obj)) throw Error('接口响应格式无效')
   const content =
     obj.choices?.[0]?.message?.content ??
     obj.output_text ??
     obj.content ??
-    obj.output?.flatMap((row) => row.content || [])
+    (Array.isArray(obj.output) ? obj.output.flatMap((row) => row?.content || []) : undefined)
   const text = Array.isArray(content)
     ? content
-        .filter((b) => ['output_text', 'text'].includes(b.type))
+        .filter((b) => ['output_text', 'text'].includes(b?.type) && typeof b.text === 'string')
         .map((b) => b.text)
         .join('\n')
     : content
   const patch = usagePatch(obj?.usage, provider.protocol)
   if (patch.usage) update(patch)
   if (validReportedModel(obj.model, [provider])) update({ actualModel: obj.model })
-  if (typeof text !== 'string' || !text.trim()) throw Error('服务没有返回文本，请检查模型、额度和接口类型')
-  const answer = hideImageData(text, selector ? [] : images)
-  if (
-    obj.status === 'incomplete' ||
-    obj.stop_reason === 'max_tokens' ||
-    obj.choices?.[0]?.finish_reason === 'length'
-  ) {
-    update({ text: answer })
-    throw Error('模型输出达到限制，答案不完整')
+  const reason = nonFinalReason(obj)
+  const answer = typeof text === 'string' && text.trim() ? hideImageData(text, selector ? [] : images) : ''
+  if (reason) {
+    if (answer) update({ text: answer })
+    throw Error(reason)
   }
+  if (!answer) throw Error('服务没有返回文本，请检查模型、额度和接口类型')
   return answer
 }

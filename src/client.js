@@ -2,6 +2,14 @@
 import { roleName, modes, autoSkillRoles, executionGraph } from '../workflow.mjs'
 import { makeSession } from '../session.mjs'
 export { live, makeSession, history, createTurn, reduceTurn } from '../session.mjs'
+// Some IMEs deliver their last candidate key after compositionend.
+export const imeKey = (event) => event.isComposing || event.keyCode === 229
+export function submitKey(event, submit) {
+  if (event.key !== 'Enter' || !(event.ctrlKey || event.metaKey) || imeKey(event.nativeEvent)) return
+  event.preventDefault()
+  if (!event.repeat) submit()
+}
+
 let token
 export async function init() {
   const res = await fetch('/api/state')
@@ -92,12 +100,22 @@ export function callPlan({ mode, extra, brief, config, skills, autoSkills }, run
   return { picks, calls: executionGraph(mode, extra, brief).flat().length + picks }
 }
 // A copied answer or export can outlive the status bubble beside it.
+const unfinishedAnswer = node => node.state !== 'done' || !!node.error
+const clippedAnswer = node => node.outputClipped === true || !!node.text?.endsWith('\n[控制台长输出已截取]')
 export function partialAnswer(node) {
-  return node.state !== 'done' || !!node.error || node.text?.endsWith('\n[控制台长输出已截取]')
+  return unfinishedAnswer(node) || clippedAnswer(node)
+}
+export function answerCopyLabel(node) {
+  if (unfinishedAnswer(node)) return '复制未完成片段'
+  return clippedAnswer(node) ? '复制截取片段' : '复制回答'
 }
 export function transcriptAnswer(node) {
   if (!node.text) return ''
-  return partialAnswer(node) ? '【未完成片段，非最终回答】\n' + node.text : node.text
+  return [
+    ...(unfinishedAnswer(node) ? ['【未完成片段，非最终回答】'] : []),
+    ...(clippedAnswer(node) ? ['【控制台截取，原文未完整包含】'] : []),
+    node.text,
+  ].join('\n')
 }
 export function sessionMarkdown(session) {
   const content = [

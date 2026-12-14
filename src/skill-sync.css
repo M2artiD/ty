@@ -1,0 +1,198 @@
+.tySyncBar,
+.tySyncBar button,
+.tySync .syncHead,
+.tySync .syncRow,
+.tySync .syncActions,
+.tySync .syncRoute,
+.tySync .syncStats,
+.tySync .syncConfirm {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+}
+.tySyncBar {
+  flex-wrap: wrap;
+  gap: 6px;
+  margin-top: 9px;
+  color: #acaec8;
+}
+.tySyncBar small {
+  font-size: 11px;
+  margin-right: auto;
+}
+.tySyncBar button,
+.tySync button {
+  color: #dbdcf5;
+  font-size: 12px;
+  line-height: 1.4;
+  border: 1px solid #c0bcf12b;
+  padding: 6px 9px;
+  border-radius: 9px;
+  background: #c0bcf109;
+}
+.tySyncBar button:last-child {
+  background: #b591ff17;
+  color: #d1c3ff;
+}
+.tySyncBar b {
+  border-radius: 9px;
+  padding: 0 5px;
+  background: #c8b7ff;
+  color: #271c44;
+}
+.tySyncBar svg.lucide {
+  width: 15px;
+  height: 15px;
+}
+dialog.tySync {
+  width: min(625px, 94vw);
+  max-width: 94vw;
+  max-height: 91dvh;
+  overflow: auto;
+  padding: 20px 22px;
+  color: #eeeefa;
+  background: linear-gradient(135deg, #272943, #151829);
+  border: 1px solid #beacf351;
+  border-radius: 18px;
+  box-shadow: 0 20px 86px #040611a6;
+  font-size: 13px;
+  line-height: 1.6;
+  overflow-wrap: anywhere;
+}
+.tySync::backdrop {
+  background: #0709189c;
+  backdrop-filter: blur(5px);
+}
+.tySync .syncHead h2 {
+  margin: 0;
+  font-size: 17px;
+  color: inherit;
+}
+.tySync .syncHead button {
+  margin-left: auto;
+  border: none;
+}
+.tySync .syncHead {
+  padding-bottom: 12px;
+  border-bottom: 1px solid #a9ade332;
+}
+.tySync p,
+.tySync li {
+  color: #c1c6e0;
+  margin: 9px 0;
+  font-size: 13px;
+  line-height: 1.55;
+}
+.tySync .syncStats {
+  flex-wrap: wrap;
+  color: #d4c5ff;
+  font-size: 12px;
+  margin: 14px 0;
+}
+.tySync .syncStats span {
+  background: #8b90dd13;
+  padding: 3px 8px;
+  border-radius: 6px;
+}
+.tySync .syncRows {
+  max-height: 43dvh;
+  overflow: auto;
+}
+.tySync .syncRow {
+  padding: 11px;
+  border-bottom: 1px solid #9da3cf29;
+}
+.tySync .syncRow small {
+  display: block;
+  color: #afb5d2;
+}
+.tySync .syncRow button {
+  margin-left: auto;
+  flex: none;
+}
+.tySync .syncActions {
+  margin-top: 14px;
+  justify-content: flex-end;
+  flex-wrap: wrap;
+}
+.tySync .syncActions button {
+  padding: 9px 12px;
+}
+.tySync .syncPrimary {
+  background: #bfaaff;
+  color: #211731;
+  font-weight: 600;
+}
+.tySync .syncRoute {
+  margin-top: 12px;
+  font-size: 14px;
+  color: #d5c5ff;
+}
+.tySync .syncEmpty {
+  padding: 32px 0;
+  text-align: center;
+  background: #0a0c201f;
+  border-radius: 10px;
+}
+.tySync p.syncOK {
+  color: #89e8cc;
+}
+.tySync p[role='alert'] {
+  color: #ffbeab;
+}
+.tySync .syncPlan ul {
+  padding-left: 20px;
+}
+.tySync .syncPlan li {
+  margin: 5px 0;
+}
+.tySync .syncPlan select {
+  display: block;
+  max-width: 100%;
+  min-width: 0;
+  width: 100%;
+  margin: 5px 0;
+  font-size: 13px;
+  background: #15172b;
+  color: #e5dfff;
+  padding: 7px;
+  border-radius: 7px;
+  border: 1px solid #bbc0ff30;
+}
+.tySync .syncPlan pre {
+  font:
+    12px/1.65 Consolas,
+    monospace;
+  max-height: 28dvh;
+  overflow: auto;
+  padding: 12px;
+  border-radius: 9px;
+  white-space: pre-wrap;
+  overflow-wrap: anywhere;
+  color: #e4e6f6;
+  background: #0b0d1c;
+}
+.tySync .syncConfirm {
+  color: #ecdbb2;
+  cursor: pointer;
+  align-items: flex-start;
+}
+.tySync .syncConfirm input[type='checkbox'] {
+  width: 16px;
+  height: 16px;
+  flex: none;
+  accent-color: #bdadff;
+  margin-top: 2px;
+}
+@media (max-width: 510px) {
+  .tySyncBar small {
+    width: 100%;
+  }
+  dialog.tySync {
+    padding: 14px;
+  }
+  .tySync .syncActions button {
+    font-size: 12px;
+    padding: 8px;
+  }
+}

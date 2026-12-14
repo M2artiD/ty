@@ -2,32 +2,106 @@
   width: min(650px, 94vw);
   font-size: 14px;
 }
-.opDesk header small { margin-right: auto; padding: 0 12px; max-width: 48%; white-space: nowrap; overflow: hidden; text-overflow: ellipsis }
+.opDesk .dialogInner {
+  display: flex;
+  flex-direction: column;
+  max-height: calc(86dvh - 2px);
+  padding: 16px 20px 0;
+}
+.opDesk header { flex: none; gap: 4px; margin-bottom: 10px }
+.opDesk header b { flex: none; white-space: nowrap }
+.opDesk header small { flex: 1; min-width: 0; margin: 0 6px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis }
+.opDesk header button { flex: none; width: 40px; height: 40px; padding: 0 }
+.opDesk .opBody {
+  overflow-y: auto;
+  overscroll-behavior: contain;
+  overflow-wrap: anywhere;
+  margin: 6px -12px 0;
+  padding: 6px 12px 16px;
+  scroll-padding-block: 10px;
+}
+.opDesk .opBody > p:first-child { margin-top: 0 }
+.opDesk .opBody > p:last-child { margin-bottom: 0 }
 .opDesk small { color: #b9bed7; font-size: 12px; line-height: 1.65 }
 .opDesk p { line-height: 1.65; color: #c3c6dc }
 .opDesk nav, .opLaunchers { display: grid; grid-template-columns: repeat(4,minmax(0,1fr)); gap: 5px }
-.opDesk nav { padding: 4px; background: #101222; border-radius: 11px }
+.opDesk nav { flex: none; padding: 4px; background: #101222; border-radius: 11px }
 .opDesk nav button, .app .opLaunchers button {
   padding: 8px 4px; gap: 6px; font-size: 13px; justify-content: center; color: #d3d4e7;
 }
+.opDesk nav button { min-height: 40px }
 .opDesk nav [aria-pressed=true] { color: #fff; background: #423d68 }
-.opDesk .opEmpty { text-align:center; padding: 20px }
-.opDesk .opRow { background: #ffffff06; border: 1px solid var(--line); padding: 12px; border-radius: 12px; margin-top: 10px }
+.opDesk .opFilters {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0,1fr));
+  gap: 4px;
+  margin-bottom: 12px;
+  border-bottom: 1px solid var(--line);
+}
+.opDesk .opFilters button {
+  min-height: 40px; padding: 4px; gap: 6px;
+  font-size: 13px;
+  border-bottom: 2px solid transparent;
+  border-radius: 6px 6px 0 0;
+}
+.opDesk .opFilters button[aria-pressed=true] { color: #e1d7ff; border-color: var(--violet) }
+.opDesk .opFilters span {
+  font: 600 12px/20px 'Segoe UI', sans-serif;
+  font-variant-numeric: tabular-nums;
+  background: #ffffff0d; min-width: 22px; border-radius: 7px;
+}
+.opDesk .opEmpty { text-align: center; padding: 22px 0 }
+.opDesk .opEmpty button { margin: 6px auto 0; color: var(--violet); min-height: 40px }
+.opDesk .opLegend { display: block; margin: 12px 0 0; color: var(--muted) }
+.opDesk .opRow {
+  background: #ffffff06;
+  border: 1px solid var(--line);
+  padding: 12px 14px;
+  border-radius: 12px;
+}
+.opDesk .opRow + .opRow { margin-top: 10px }
+.opDesk .opRow > small { display: block; margin-top: 2px }
+.opDesk .opBadge { font-weight: 600; line-height: 1.6 }
+.opDesk .opBadge::before {
+  content: '';
+  width: 6px; height: 6px;
+  flex: none;
+  border-radius: 50%;
+  background: currentColor;
+}
+.opDesk .opCounts { font-variant-numeric: tabular-nums }
+.opDesk .opRow .opCounts { row-gap: 1px }
+.opDesk .opReceipts {
+  display: flex; flex-wrap: wrap; gap: 2px 14px;
+  margin-top: 8px; font-size: 13px; color: #dadbea;
+}
+.opDesk .opIdentity { margin-top: 9px; padding-top: 7px; border-top: 1px solid var(--line) }
+.opDesk .opIdentity code { user-select: all }
+.opDesk .opRow [role=alert], .opDesk .opBody > [role=alert] {
+  padding: 9px 10px;
+  margin: 9px 0 0;
+  border-radius: 8px;
+  background: #ff806812;
+}
+.opDesk .opBody > [role=alert] { margin: 0 0 10px }
+.opDesk .opRow [role=alert] code { color: #f3d2cf }
 .opDesk .opMeta, .opDesk .opFooter, .opDesk .opActions { display: flex; align-items: center; justify-content: space-between; gap: 5px; flex-wrap: wrap }
 .opDesk .opMeta + .opMeta { margin-top: 5px }
 .opDesk code { color: #adaec8; font: 12px/1.6 Consolas,monospace; overflow-wrap: anywhere }
-.opDesk .opActions button { font-size: 12px; color: #d1c3ff; padding: 4px 6px; background: #c7b6ff10 }
+.opDesk .opActions { margin-left: auto }
+.opDesk .opActions:empty { display: none }
+.opDesk .opActions button { min-height: 36px; font-size: 13px; color: #dbceff; padding: 5px 10px; background: #c7b6ff12 }
 .opDesk .opActions svg { width: 13px; height: 13px }
 .opDesk [data-state] { display: flex; align-items: center; gap: 6px; color: #becaff; font-size: 12px }
-.opDesk :is([data-state=ok],[data-state=done]) { color: var(--green) }
-.opDesk :is([data-state=warn],[data-state=interrupted]) { color: #fed197 }
+.opDesk [data-state=ok] { color: var(--green) }
+.opDesk :is([data-state=warn],[data-state=interrupted],[data-state=unconfirmed],[data-state=paused]) { color: #fed197 }
 .opDesk :is([data-state=failed],[data-state=error],[role=alert]) { color: #ffa99b }
 .opDesk [role=alert] code { display:block; user-select: all; margin-top: 5px }
-.opDesk .opCheck { display:grid; align-items:center; grid-template-columns: 76px 110px 1fr; padding: 9px 0; border-top:1px solid var(--line) }
+.opDesk .opCheck { display:grid; align-items:center; grid-template-columns: 76px 110px minmax(0,1fr); padding: 9px 0; border-top:1px solid var(--line) }
 .opDesk .opCheck b { font-size:13px }
 .opDesk .opLimits label { display:flex; align-items:center; justify-content:space-between; gap: 12px; padding: 14px 0; border-top:1px solid var(--line) }
 .opDesk .opLimits small { display:block; max-width: 320px }
-.opDesk .opLimits input { width: min(131px,36vw); margin: 0 }
+.opDesk .opLimits input { width: min(131px,36vw); min-width: 0; margin: 0 }
 .opDesk .opPreview { margin-top: 12px; border: 1px solid var(--line); border-radius: 12px; padding: 12px; background: #ffffff06; overflow-wrap:anywhere }
 .opDesk .opPreview h3 { font-size: 14px; margin: 0 }
 .opDesk .opPreview b { font-size: 13px; color: #d3c6ff }
@@ -52,14 +126,28 @@
 .opAudience .row { margin:6px 0; font-size:13px; flex-wrap:wrap; justify-content:space-between; overflow-wrap:anywhere }
 .opAudience .row span { color:#bbb6d5 }
 @media(max-width:540px){
-  .opDesk .dialogInner { padding:14px }
+  .opDesk .dialogInner { padding: 10px 14px 0 }
+  .opDesk header { margin-bottom: 6px }
+  .opDesk header small { margin: 0 2px }
+  .opDesk .opBody { margin: 4px -9px 0; padding: 4px 9px 12px }
+  .opDesk .opRow { padding: 10px }
+  .opDesk .opFilters { gap: 2px; margin-bottom: 9px }
+  .opDesk .opFilters button { font-size: 12px; gap: 4px; padding: 2px 0 }
+  .opDesk .opActions button { min-height: 40px }
+  .opDesk .opMeta.opIdentity { row-gap: 8px }
   .opDesk nav button { flex-direction: column; font-size: 12px; padding:7px 0 }
   .opDesk nav { gap:2px }
-  .opDesk .opCheck { grid-template-columns:80px 1fr }
+  .opDesk .opCheck { grid-template-columns:80px minmax(0,1fr) }
   .opDesk .opCheck small { grid-column: 2 }
   .opDesk .opMeta code { font-size: 11px }
-  .opDesk .opLimits input { font-size:13px; padding:7px }
+  .opDesk .opLimits input { font-size:14px; padding:8px }
+  .opDesk .opLimits label { display: grid; grid-template-columns: minmax(0,1fr); gap: 6px; padding: 10px 0 }
+  .opDesk .opLimits input:not([type=file]) { width: 100%; margin: 0 }
   .opDesk .opStage { grid-template-columns: 56px minmax(0,1fr) }
   .opDesk .opRoute { grid-template-columns: minmax(0,1fr); gap: 0 }
   .opDesk .opRoute + .opRoute { margin-top: 4px }
+}
+@media(max-height:460px) {
+  .opDesk .dialogInner { max-height: none }
+  .opDesk .opBody { overflow: visible }
 }

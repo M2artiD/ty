@@ -8,7 +8,12 @@
   <link rel="icon" href="/ty.svg" />
 </head>
 <body style="margin:0;background:#101116">
-  <div id="root"></div>
+  <div id="root">
+    <div role="status" style="max-width:30rem;margin:12vh auto;padding:0 1.5rem;color:#e9ecf4;font:1rem/1.65 system-ui,sans-serif">
+      <strong>正在打开 ty 工作台…</strong>
+      <p>如果一直停在这里，请在终端运行 <code>ty doctor</code>，查看“图形界面”一项。</p>
+    </div>
+  </div>
   <script type="module" src="/src/App.jsx"></script>
 </body>
 </html>

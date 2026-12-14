@@ -4,6 +4,7 @@ import { existsSync } from 'node:fs'
 import { execFile, spawn } from 'node:child_process'
 import { autoSkillRoles, executionGraph, routeLabel } from '../workflow.mjs'
 import { summarizeUsage } from '../usage.mjs'
+import { extraCommands } from './advanced-plan.mjs'
 
 // Restored records are not provider objects. Project only the label pair and
 // counters; never expose an endpoint, free-form old label, prompt or log.
@@ -89,12 +90,15 @@ export function guiSnapshot({
   for (const t of items.slice(-30).reverse()) {
     const nodes = {}
     for (const [key, n] of Object.entries(t.nodes)) {
+      const visibleOutput = typeof n.text === 'string' ? clean(n.text) : ''
       nodes[key] = {
         ...agent(n),
+        ...(t.flow && { role:n.role,label:text(n.label,180),verdict:n.verdict,phase:n.phase,reused:n.reused }),
         state: n.state,
         started: n.started,
         ended: n.ended,
-        text: text(n.text, 64000),
+        text: visibleOutput.slice(0, 64000).toWellFormed(),
+        ...(visibleOutput.length > 64000 && { outputClipped: true }),
         error: text(n.error, 1500),
         actualModel: text(n.actualModel, 150),
         actions: (n.actions || []).slice(-24).map((a) => ({
@@ -122,6 +126,7 @@ export function guiSnapshot({
       attachments: fileCards(t.attachments),
       sources: (t.sources || []).map(({ id, source, label }) => ({ id, source, label: text(label, 64) })),
       handoffId: t.handoffId,
+      ...(t.flow && { flow:{ ...t.flow, goal:text(t.flow.goal,600) } }),
       started: t.started,
       ended: t.ended,
       error: text(t.error, 1500),
@@ -137,9 +142,14 @@ export function guiSnapshot({
     let size = Buffer.byteLength(JSON.stringify(row))
     if (!recent.length && size > 2400000) {
       // Retain all current nodes when several roles emit very large output.
-      for (const n of Object.values(nodes)) {
-        n.text =
-          n.text.length > 16000 ? n.text.slice(0, 16000).toWellFormed() + '\n[控制台长输出已截取]' : n.text
+      const bound = t.flow ? Math.min(16000,Math.floor(180000 / Math.max(1,Object.keys(nodes).length))) : 16000
+      for (const [id,n] of Object.entries(nodes)) {
+        const cap = t.flow && id==='final' ? 64000 : bound
+        if (n.text.length > cap) {
+          n.text = n.text.slice(0, cap).toWellFormed() + '\n[控制台长输出已截取]'
+          n.outputClipped = true
+        }
+        if(t.flow) { n.logs=n.logs.slice(-1); n.actions=n.actions.slice(-2); n.error=n.error.slice(0,300) }
         n.logs = n.logs.map((line) => line.slice(0, 240).toWellFormed())
         for (const action of n.actions) action.text = action.text.slice(0, 240).toWellFormed()
       }
@@ -202,10 +212,12 @@ export function checkGuiCommand(line, { active, write }) {
   // The one-shot write flag resets before a plan is ready. Its turn still owns that grant.
   if (cmd === '/approve' && active.turn?.write !== false)
     throw Error('仅可在这里确认只读计划，涉及写入的计划请在终端核对并确认')
-  if (active && !['/approve', '/stop', '/note'].includes(cmd)) throw Error('正在执行，请等待完成或中断')
+  if (active && !['/approve', '/stop', '/note','/pause'].includes(cmd)) throw Error('正在执行，请等待完成或中断')
   if (
     cmd.startsWith('/') &&
     ![
+      ...extraCommands,
+      '/pause',
       '/agent',
       '/provider',
       '/model',

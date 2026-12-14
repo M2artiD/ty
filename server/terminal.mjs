@@ -15,7 +15,12 @@ import { inspectUi } from './ui-build.mjs'
 import { checkedLimits, consoleControl } from './console-control.mjs'
 import { reserve, restore } from './checkpoints.mjs'
 import { autoSkillRoles, modes, roles, graph, executionGraph, executionPreview, roleName, route, routeLabel, taskShortcut } from '../workflow.mjs'
-import { makeSession, createTurn, history, reduceTurn } from '../session.mjs'
+import { makeSession, createTurn, createAdvancedTurn, history, reduceTurn } from '../session.mjs'
+import { modeNames } from '../workflow.mjs'
+import { advancedNames, advancedPreview, isAdvanced, parseAdvanced, advancedCommand, sampleFlow, compileAdvanced } from './advanced-plan.mjs'
+import { cliAdvanced, localWorkflow, prepareAdvanced } from './advanced-input.mjs'
+import { teamJournal } from './team-journal.mjs'
+import { prepareWorkerTrees, workerTreeOptions } from './worker-trees.mjs'
 import { summarizeUsage, executionUsage } from '../usage.mjs'
 import { chooseBackground } from './background.mjs'
 import { describeH1, selectProxy } from './gateway.mjs'
@@ -57,6 +62,17 @@ const help = [
   '  --record-handoff              为当前项目保存每轮交接与工作记录',
   '  ty bridge list|latest|read ID|mcp  查看已保存的交接，或运行只读 MCP',
   '  --mode single|swarm|parallel|meeting     默认 swarm',
+  '  --mode swarm-plus|boost|run-workflow|teamwork   高级模式，独立输入，沿用当前团队与预算',
+  '  --workers 2|3 --tasks N        Swarm 动态拆分，最多 9 项，独立核验',
+  '  --exchange                    动态蜂群在核验前让每个执行席只读回应同伴留言',
+  '  --write-workers --worker-tree 绝对路径    仅为独立 Git 工作树开启并行编码，每席指定一次，主项目只读',
+  '  --rounds N --focus auto|code|research    Boost 最多 8 轮，双重复核通过才交付',
+  '  --workflow FILE.json          按声明式依赖图运行，--workflow-example 打印模板',
+  '  --milestones N 或重复 --milestone 目标    Teamwork 按项目保存目标和产出明文',
+  '  --pause-after N --interval 秒   分段暂停或等待下一里程碑，0 表示连续执行',
+  '  --team-runs 查看记录，--continue-team UUID 从本地记录接续，需相同团队与配置',
+  '  --team-report UUID            只读输出本项目已确认的阶段产物，不发起模型调用',
+  '  --retry-uncertain             接续时明确允许重试未确认的只读步骤，可能重复计费',
   '  --brief                       轻量会议，提案、互评、纪要，共 5 或 7 次调用',
   '  --team ID,ID[,ID]             按顺序绑定执行者、审查员、探索者。首账号主持并汇总',
   '  --provider ID   --model ID    全员服务账号与模型，--extra 加入探索者',
@@ -67,6 +83,8 @@ const help = [
   '  --role-auto-skills review=off 停用某个角色的自动选择，可重复指定',
   '  --role-skill ROLE=NAME        仅向指定角色提供，可重复。全轮最多 6 个不同技能',
   '  --list-skills   --list-providers   --login ALIAS   --accounts FILE',
+  '  ty skills scan                 重新扫描 CC、Codex 和共享技能，列出待同步项',
+  '  ty skills preview|sync 来源 名称   预览或交互确认迁移到 .agent 并链接至 .agents',
   '  --codex-status ID|all         查询 Codex 套餐和额度，可配合 --json，不发送推理请求',
   '  --codex-home 别名=本机目录   登记已登录的 Codex 目录，可重复指定',
   '  --review                      交互会话确认议程或计划',
@@ -100,6 +118,11 @@ const replHelp = [
   '  /team 账号1 账号2 [账号3]    分配执行、审查、探索，首账号主持并汇总',
   '  /meeting 议题    /parallel 问题    @账号 问题',
   '  /swarm 议题是会议旧别名；蜂群协作请先输入 /mode swarm，再发送任务。',
+  '  /swarm-plus 目标    /boost 目标    /run-workflow 目标    /teamwork 目标',
+  '  /run-workflow --workflow "文件.json" 目标    读取本机工作流，仅限原终端',
+  '  /team-runs    /teamwork --resume 编号    /pause 下批前暂停    /stop 立即请求取消',
+  '  /team-report 编号    查看已保存产物；/swarm --advanced 目标 启用动态蜂群',
+  '  高级模式使用独立输入。Teamwork 保存目标与成果明文，模型调用可能产生费用。',
   '  /providers    /agent 角色=账号[:模型]    /model 模型名    /provider 账号',
   '  /skills 关键词    /skill 名称[,名称]    /role-skill review=名称    /skill clear',
   '  /auto-skills on|off    /auto-skills review off   按角色选择共享技能，手动指定优先',
@@ -114,6 +137,11 @@ const bool = { type: 'boolean' },
   str = { type: 'string' },
   many = { type: 'string', multiple: true }
 const options = {
+  workers: str, tasks: str, exchange:bool, rounds: str, focus: str, workflow: str,
+  'workflow-example': bool, milestones: str, milestone: many,
+  'pause-after': str, interval: str, 'team-runs': bool, 'continue-team': str, 'retry-uncertain':bool,
+  'team-report':str,
+  'worker-tree':many, 'write-workers':bool,
   confirm: bool,
   doctor: bool,
   gui: bool,
@@ -178,7 +206,7 @@ const err = (s, tone) => process.stderr.write(paint(process.stderr, s, tone) + '
 const num = (x) => (Number.isFinite(x) ? x.toLocaleString('en-US') : '—')
 const speed = (stats) => (Number.isFinite(stats.rate) ? stats.rate.toFixed(1) : '—') + ' tok/s'
 const compactUsage = (stats) => num(stats.total) + ' tok · ' + speed(stats)
-const modeLabel = (mode, brief) => (mode === 'meeting' ? (brief ? '轻量会议' : '完整会议') : modes[mode])
+const modeLabel = (mode, brief) => (mode === 'meeting' ? (brief ? '轻量会议' : '完整会议') : modeNames[mode])
 function usageLine(stats) {
   return (
     'Token ' +
@@ -284,6 +312,9 @@ function planView(request) {
   return {
     version: 1,
     calls: request.jobs.flat().length,
+    ...(request.advanced && {callLimit:true, isolated:true, persistent:request.mode==='teamwork'}),
+    ...(request.advanced?.resume && {remainingCalls:request.advanced.remainingCalls}),
+    ...(request.workerTrees && {isolatedWriters:true}),
     mode: request.mode,
     brief: !!request.brief,
     write: request.write,
@@ -293,6 +324,7 @@ function planView(request) {
     stages: request.jobs.map((stage) =>
       stage.map((j) => ({
         id: j.id,
+        ...(j.label && {label:j.label,role:j.role}),
         provider: j.provider.id,
         model: j.model || null,
         write: j.write,
@@ -306,10 +338,11 @@ const jobLabel = (mode, id) =>
 function readablePlan(plan) {
   return (
     modeLabel(plan.mode, plan.brief) +
-    '  ·  ' +
+    (plan.callLimit ? ' · 全程最多 ' : '  ·  ') +
     plan.calls +
-    ' 次成员调用' + (plan.reviewLimit ? ' ＋ 至多 1 次文字复核 @' + plan.reviewProvider : '') + '  ·  ' +
-    (plan.write ? '最终成员可写' : '只读') +
+    ' 次成员调用' + (plan.remainingCalls != null ? ' · 本次接续最多新增 '+plan.remainingCalls+' 次' : '') +
+    (plan.reviewLimit ? ' ＋ 至多 1 次文字复核 @' + plan.reviewProvider : '') + '  ·  ' +
+    (plan.isolatedWriters ? '仅独立工作树可写，主项目只读' : plan.write ? '最终成员可写' : '只读') +
     '\n' +
     plan.stages
       .map(
@@ -320,7 +353,7 @@ function readablePlan(plan) {
           stage
             .map(
               (n) =>
-                jobLabel(plan.mode, n.id) +
+                (n.label || jobLabel(plan.mode, n.id)) +
                 ' @' +
                 n.provider +
                 (n.model ? ' [' + n.model + ']' : '') +
@@ -476,6 +509,13 @@ async function networkReport(structured = false) {
   return checks.every((c) => c.ok)
 }
 
+export function terminalRunFailure(error, aborted, clean = value => value) {
+  if (error.name === 'TeamPaused') return { end: 'paused', error: undefined }
+  if (error.name === 'UnconfirmedRun') return { end: 'unconfirmed', error: clean(error.message) }
+  if (error.name === 'UnconfirmedStop') return { end: 'failed', error: clean(error.message) }
+  return aborted ? { end: 'stopped', error: '已中断' } : { end: 'failed', error: clean(error.message) }
+}
+
 export function decideTerminalApproval(active, command, text = '') {
   if (!active?.approve) throw Error('没有需要确认的计划或权限')
   if (command === '/approve-write') {
@@ -529,6 +569,14 @@ export async function main(argv = process.argv.slice(2), { onReady } = {}) {
     throw Error('参数无效，请运行 node cli.mjs --help')
   }
   const { values: v, positionals } = parsed
+  if (v['workflow-example']) return out(JSON.stringify(sampleFlow(), null, 2))
+  const subcommand=positionals[0]?.replace(/^\//,'')
+  if (!v.mode && !v.interactive && !v.gui && !v.app && (!v.print || argv[0]===positionals[0]) &&
+      (isAdvanced(subcommand) || ['swarm','swarm2'].includes(subcommand))) {
+    v.mode=isAdvanced(subcommand) ? subcommand : 'swarm-plus'
+    positionals.shift()
+    v.print=true
+  }
   const repairOnce = v['repair-once'] === true
   if (repairOnce) checkRepairOptions(parsed)
   if (v['review-with'] !== undefined) checkReviewerOptions(parsed)
@@ -576,7 +624,7 @@ export async function main(argv = process.argv.slice(2), { onReady } = {}) {
     const word = { reviewed: '有结果', skipped: '未执行', unconfirmed: '未确认',
       no_issue_seen: '未发现明显问题', needs_changes: '建议修改', inconclusive: '证据不足' }
     for (const item of result.items)
-      out([item.id, new Date(item.started).toLocaleString(), modes[item.mode], item.demo ? '演示' : item.write ? '可写' : '只读',
+      out([item.id, new Date(item.started).toLocaleString(), modeNames[item.mode], item.demo ? '演示' : item.write ? '可写' : '只读',
         item.state === 'unconfirmed' ? '回执未确认，勿重发' : item.state, item.completed + '/' + item.calls,
         ...(item.attempts != null ? ['本次尝试 ' + item.attempts + ' · 复用 ' + item.reused + ' · 上报 ' + item.reported] : []),
         (item.total ?? '—') + ' tok',
@@ -597,6 +645,31 @@ export async function main(argv = process.argv.slice(2), { onReady } = {}) {
   if (v.background) return out(chooseBackground())
   let cwd = realpathSync.native(v.cwd || process.cwd())
   if (!statSync(cwd).isDirectory()) throw Error('需要项目文件夹')
+  function teamList() {
+    const items=teamJournal(cwd).list()
+    if(structured) return json({items})
+    if(!items.length) return out('当前项目没有 Teamwork 记录')
+    for(const row of items) out([row.id,row.demo?'演示':'真实',row.state,
+      '里程碑 '+row.completed+'/'+row.milestones,'尝试 '+row.attempts+' 项',
+      ...(['paused','interrupted','stopped','uncertain'].includes(row.state) ?
+        ['已确认 '+row.confirmed+' 项',row.uncertain && !row.retryAllowed ? '不能重试' : '接续最多新增 '+row.remainingCalls+' 次'] : []),
+      ...(row.waitingUntil > Date.now() ? ['下阶段 '+new Date(row.waitingUntil).toLocaleString()] : []),
+      ...(row.uncertain ? ['未确认 '+row.uncertain+' 项'] : [])].join(' · '))
+  }
+  if (v['team-runs']) return teamList()
+  function teamReport(id) {
+    const result=teamJournal(cwd).report(id,undefined,true)
+    if(structured) return json(result)
+    out('# Teamwork · '+result.id+' · '+result.state+(result.demo?' · 演示':''))
+    out('里程碑 '+result.completed+'/'+result.milestones+' · 未确认 '+result.uncertain+' 项')
+    out(safe(result.goal))
+    for(const entry of result.entries)out('\n## '+entry.label+'\n\n'+safe(entry.text))
+  }
+  if (v['team-report']!==undefined) return teamReport(v['team-report'])
+  const requested=cliAdvanced(v,cwd)
+  const workerPaths=workerTreeOptions(v,requested)
+  if (requested?.options.resume && (v.app || v.gui || v.interactive)) throw Error('接续请使用单轮命令，或在控制台选择 Teamwork 记录')
+  if(requested && v['continue-team'] && !v.gui && !v.app && !v.interactive) v.print=true
   if (v.usage) {
     if (!v.resume) throw Error('请用 --resume 存档名 --usage 或在交互中输入 /usage')
     const { records } = restore(v.resume, cwd)
@@ -684,7 +757,7 @@ export async function main(argv = process.argv.slice(2), { onReady } = {}) {
   if (team?.length === 2 && v.extra) throw Error('使用 --extra 时请为 --team 提供第三个账号')
   const initialTeam = { provider: v.provider, model: v.model, team, agent: v.agent }
   let config = setup(session.config, { ...v, team }, providers)
-  let mode = v.mode || (v.brief ? 'meeting' : 'swarm'),
+  let mode = requested ? 'swarm' : v.mode || (v.brief ? 'meeting' : 'swarm'),
     brief = !!v.brief,
     extra = !!v.extra || team?.length === 3,
     demo = !!v.demo,
@@ -699,6 +772,12 @@ export async function main(argv = process.argv.slice(2), { onReady } = {}) {
     timeout: numeric(v, 'timeout'),
   })
   let limits = ceilings
+  let advancedDefault = requested
+  if (requested && !requested.options.resume) {
+    const plan = compileAdvanced(requested.mode, requested.options, extra)
+    // Keep an explicit startup plan stable if regular team settings change later.
+    if (plan.spec.workers) requested.options.workers = plan.spec.workers
+  }
   let prior = '',
     priorAudience = [],
     historyStart = 0,
@@ -769,6 +848,7 @@ export async function main(argv = process.argv.slice(2), { onReady } = {}) {
         autoSkills: false,
       }
       sessions.set(previous.id, {
+        advancedDefault,
         limits,
         config,
         mode,
@@ -784,6 +864,7 @@ export async function main(argv = process.argv.slice(2), { onReady } = {}) {
         autoSkills,
       })
       sessions.delete(next.id)
+      advancedDefault=target.advancedDefault || null
       ;({ config, mode, brief, extra, review, prior, priorAudience, historyStart, turns, records, skills, autoSkills, limits } = target)
       cwd = next.path
       codexPreset = readRoster(next.id)
@@ -831,6 +912,11 @@ export async function main(argv = process.argv.slice(2), { onReady } = {}) {
       ...state,
       ...(buildWarning && { buildWarning }),
       executionPreview: executionPreview(state, clean),
+      ...(advancedDefault && {advancedDefault: (() => {
+        const plan=compileAdvanced(advancedDefault.mode,advancedDefault.options,extra)
+        return {mode:advancedDefault.mode,calls:plan.calls,roles:plan.roles}
+      })()}),
+      pausing: !!active?.pause.signal.aborted,
       historyAudience: historyAudience().filter(id => routeLabel(id, 'provider', clean)),
       ceilings,
       bridge: bridge.state(),
@@ -851,6 +937,7 @@ export async function main(argv = process.argv.slice(2), { onReady } = {}) {
     run.controller.signal.throwIfAborted()
     run.gate = gate
     if (gate === 'plan') run.send?.({ gate: plan })
+    if (gate === 'plan' && run.turn?.flow && process.stdin.isTTY) out(clean(plan))
     out(
       gate === 'plan'
         ? '等待审核 · /approve 通过，/approve 新内容 修订，/stop 取消'
@@ -878,24 +965,39 @@ export async function main(argv = process.argv.slice(2), { onReady } = {}) {
       changed()
     })
   }
-  async function run(prompt, override, room = false, material, intent) {
-    const direct = !room && route(prompt, status(providers))
+  async function run(prompt, override, room = false, material, intent, advanced) {
+    const direct = !advanced && !room && route(prompt, status(providers))
     if (reviewer && (direct || interactive || intent || room || material || override || context()))
       throw Error('--review-with 不支持点名、历史、附件或临时分工')
     if (repairOnce && (direct || interactive || intent || room || material || override || context()))
       throw Error('--repair-once 不能使用点名、会话历史、附件或临时分工')
-    if (!room && !direct && /^@[\w\p{Script=Han}-]+(?:\s|$)/u.test(prompt)) throw Error('未找到点名账号')
-    const selected = direct ? 'single' : override || mode
+    if (!advanced && !room && !direct && /^@[\w\p{Script=Han}-]+(?:\s|$)/u.test(prompt)) throw Error('未找到点名账号')
+    const selected = advanced?.mode || (direct ? 'single' : override || mode)
+    const requestedWrite=write
+    write=false
+    let schedule
+    if (advanced) {
+      if (recovery || repairOnce || reviewer) throw Error('高级模式不能混用单轮验证或断点参数')
+      const prepared=prepareAdvanced({...advanced,prompt:prompt || (v['dry-run'] && !advanced.options.resume?'高级执行预览':'')},
+        {cwd,extra,material,maxCalls:limits.maxCalls,demo})
+      schedule=prepared.plan
+      prompt=prepared.prompt
+    }
     const roster = room ? setup(config, { team: room.team }, providers) : structuredClone(config)
+    for (const [role,id] of Object.entries(schedule?.routes || {})) {
+      if(!providers.has(id)) throw Error('选中的高级成员账号不存在，请重新配置')
+      if(roster[role].provider!==id) roster[role]={...roster[role],provider:id,model:''}
+    }
     if (direct) {
       prompt = direct.text
       if (roster.single.provider !== direct.id)
         roster.single = { ...roster.single, provider: direct.id, model: '', task: '' }
     }
-    const recipients = graph(selected, room ? room.team.length === 3 : extra, selected === 'meeting' && (room ? room.brief : brief))
-      .flat().map(id => roster[id].provider)
+    const activeRoles=schedule?.roles || graph(selected, room ? room.team.length === 3 : extra,
+      selected === 'meeting' && (room ? room.brief : brief)).flat()
+    const recipients = activeRoles.map(id => roster[id].provider)
     const previousAudience = historyAudience()
-    const isolateContext = !demo && (intent?.isolated === true ||
+    const isolateContext = !demo && (!!schedule || intent?.isolated === true ||
       (interactive && intent?.isolated !== false && !!context() && recipients.some(id => !previousAudience.includes(id))))
     const data = {
       id: randomUUID(),
@@ -907,19 +1009,18 @@ export async function main(argv = process.argv.slice(2), { onReady } = {}) {
       extra: room ? room.team.length === 3 : extra,
       brief: selected === 'meeting' && (room ? room.brief : brief),
       demo: demo || !!v['dry-run'],
-      write,
+      write:requestedWrite,
       review,
       ...limits,
       context: demo || isolateContext ? '' : context(),
     }
-    write = false
     if (interactive && !process.stdin.isTTY && ((review && !gui) || data.write))
       throw Error('管道交互无法确认权限或议程，请使用真实终端')
     if (!data.prompt.trim()) throw Error('请提供任务内容')
     const { controller, notes } = active
     const { signal } = controller
     const checked = new Set()
-    for (const id of graph(selected, data.extra, data.brief).flat()) {
+    for (const id of activeRoles) {
       const setting = roster[id]
       const p = providers.get(setting.provider)
       if (!data.demo && p?.parent === 'codex' && (room || p.auth !== 'chatgpt') && !checked.has(p.id)) {
@@ -929,7 +1030,8 @@ export async function main(argv = process.argv.slice(2), { onReady } = {}) {
       }
       if (!setting.model && p?.model) setting.model = p.model
     }
-    const request = validate(data, providers, { material })
+    const request = validate(data, providers, { material, schedule })
+    if(workerPaths) request.workerTrees=await prepareWorkerTrees(cwd,workerPaths,request,undefined,signal)
     const plan = planView(request)
     if (reviewer) {
       if (plan.calls !== 1 || request.jobs[0]?.[0]?.provider.id !== v.provider)
@@ -965,7 +1067,7 @@ export async function main(argv = process.argv.slice(2), { onReady } = {}) {
       await approve('write', 'write')
     }
     const save = v.save ? reserve(v.save, cwd) : null
-    let turn = createTurn(data)
+    let turn = schedule ? createAdvancedTurn(data,request) : createTurn(data)
     turn.skills = [...skills]
     if (material?.reference) {
       turn.sources = material.reference.map(({ id, source, label }) => ({ id, source, label }))
@@ -980,6 +1082,7 @@ export async function main(argv = process.argv.slice(2), { onReady } = {}) {
       active.accepted?.resolve({ ok: true, turnId: turn.id })
       changed()
       if (format === 'stream-json') json({ type: 'run', id: data.id, demo, ...plan })
+      if (turn.flow?.teamId && !structured) err('Teamwork · 目标和成果明文保存在本机 · '+turn.flow.teamId,'info')
       if (!structured) (interactive ? out : err)((demo ? '离线试运行 · ' : '') + readablePlan(plan), 'info')
       if (repairOnce && !structured)
         err('已允许本轮用同一成员额外修复至多 1 次并复验，可能产生费用。', 'warn')
@@ -988,13 +1091,18 @@ export async function main(argv = process.argv.slice(2), { onReady } = {}) {
       const event = { ...e }
       for (const key of ['text', 'log', 'error', 'gate', 'skillChoice', 'autoSkill'])
         if (event[key]) event[key] = clean(event[key])
+      if(event.label) event.label=clean(event.label)
+      if(event.flow?.goal) event.flow.goal=clean(event.flow.goal)
+      if(event.flow && !structured && (event.flow.goal || event.flow.due>Date.now()))
+        err(event.flow.goal ? '里程碑 '+event.flow.milestone+' · '+event.flow.goal :
+          '下阶段 '+new Date(event.flow.due).toLocaleString(),'info')
       turn = reduceTurn(turn, event)
       active.turn = turn
       gui?.publish()
       if (format === 'stream-json') json({ type: 'event', runId: data.id, ...event })
       if (!structured && event.id) {
         const n = turn.nodes[event.id]
-        const who = jobLabel(selected, event.id) + ' @' + n.provider
+        const who = (n.label || jobLabel(selected, event.id)) + ' @' + n.provider
         if (event.state === 'running') err('› ' + who + ' 运行中', 'info')
         if (event.log) {
           const limit = process.stderr.isTTY
@@ -1003,7 +1111,8 @@ export async function main(argv = process.argv.slice(2), { onReady } = {}) {
           const summary = event.log.replace(/\s+/g, ' ')
           err('  ' + who + ' · ' + summary.slice(0, limit) + (summary.length > limit ? '…' : ''), 'muted')
         }
-        if (event.state === 'done' || event.state === 'failed') {
+        if(event.reused) err('复用已保存结果 · '+who,'muted')
+        else if (event.state === 'done' || event.state === 'failed') {
           err(
             (event.state === 'done' ? '✓ ' : '× ') +
               who +
@@ -1014,7 +1123,8 @@ export async function main(argv = process.argv.slice(2), { onReady } = {}) {
             event.state === 'done' ? 'success' : 'error',
           )
           if (n.error) err(n.error, 'error')
-          if (interactive && n.text) out(n.text)
+          if (n.verdict) err('核验结论 · '+({pass:'通过',revise:'需修订',blocked:'阻断'}[n.verdict]||'未确认'),'info')
+          if (interactive && n.text) out((n.state==='done'?'':'【未完成片段】\n')+n.text)
         }
       }
     }
@@ -1022,6 +1132,7 @@ export async function main(argv = process.argv.slice(2), { onReady } = {}) {
       active.send = send
       verification = await executeTask(request, {
         id: data.id, cwd, services: providers, signal, send, approve, getNotes: () => notes, accepted,
+        pauseSignal:active.pause.signal,
         verificationKind: v.verify, recovery, repairOnce, repairMaxCalls: data.maxCalls,
         afterVerification: reviewer ? async (local, confirmAttempt) => {
           const spent = summarizeUsage(Object.values(turn.nodes)).total
@@ -1055,11 +1166,8 @@ export async function main(argv = process.argv.slice(2), { onReady } = {}) {
     } catch (e) {
       if (!active.turn) throw e
       recoveryUnconfirmed = e.name === 'UnconfirmedRun'
-      const stopUnconfirmed = e.name === 'UnconfirmedStop'
-      send({
-        end: stopUnconfirmed ? 'failed' : signal.aborted ? 'stopped' : recoveryUnconfirmed ? 'unconfirmed' : 'failed',
-        error: signal.aborted && !stopUnconfirmed ? '已中断' : clean(e.message),
-      })
+      // The pending receipt is stronger evidence than the local stop request.
+      send(terminalRunFailure(e, signal.aborted, clean))
     }
     // A repair is a distinct executor attempt, not another generated answer.
     // Its fixed-size observation participates in both totals, never in history.
@@ -1083,15 +1191,19 @@ export async function main(argv = process.argv.slice(2), { onReady } = {}) {
       started: reviewStarted, ended: Date.now(), tokens: independentReview?.usage?.total ?? null,
     }
     const nodes = Object.values(accounting)
-    const usage = summarizeUsage(nodes)
+    // Simulated nodes are still useful progress, but not provider usage.
+    const providerAccounting = turn.demo ? {} : accounting
+    const providerAttempts = turn.demo ? new Set() : attempted
+    const usage = summarizeUsage(Object.values(providerAccounting))
     if (isolateContext && turn.state === 'done') {
       prior = ''
       priorAudience = []
       historyStart = turns.length
     }
-    if (turn.state === 'done' && !turn.demo) audiences.set(turn, recipientsAt(recipients))
+    if (turn.state === 'done' && !turn.demo) audiences.set(turn, recipientsAt(
+      Object.values(turn.nodes).filter(n=>n.state==='done' && !n.selector).map(n=>n.provider)))
     turns.push(turn)
-    const handoffId = bridge.finish(turn)
+    const handoffId = ['paused','unconfirmed'].includes(turn.state) ? null : bridge.finish(turn)
     if (handoffId && !structured) err('已留痕 · ty bridge read ' + handoffId, 'muted')
     if (bridge.state().error && !structured) err(bridge.state().error, 'error')
     if (!demo) records.push(...reportRows(nodes.filter(n => !n.reused), clean))
@@ -1103,19 +1215,21 @@ export async function main(argv = process.argv.slice(2), { onReady } = {}) {
       brief: data.brief,
       demo,
       state: turn.state,
+      ...(turn.flow && {flow:turn.flow}),
+      ...(workerPaths && {isolatedWriters:true}),
       ...(recovery && { recovery: { checkpointId, state: recoveryUnconfirmed ? 'unknown' : turn.state === 'done' ? 'complete' : 'stopped',
         reused: nodes.filter(n => n.reused === true).length } }),
       ...(taskWarning && { taskWarning }),
       error: turn.error,
       usage,
-      usageAccounting: executionUsage(accounting, attempted, recoveryUnconfirmed),
+      usageAccounting: executionUsage(providerAccounting, providerAttempts, recoveryUnconfirmed),
       sessionUsage: summarizeUsage(records),
       ...(handoffId && { handoffId }),
       ...(bridge.state().error && { handoffError: bridge.state().error }),
       ...(turn.sources && { sources: turn.sources }),
       nodes: turn.nodes,
       output: outputNodes(turn)
-        .filter((n) => n.state === 'done')
+        .filter((n) => n.state === 'done' && (!turn.flow || turn.state==='done'))
         .map((n) => n.text || '')
         .filter(Boolean)
         .join('\n\n'),
@@ -1133,6 +1247,7 @@ export async function main(argv = process.argv.slice(2), { onReady } = {}) {
     if (structured) json(result)
     else {
       if (!interactive && result.output) out(result.output)
+      if(turn.state==='paused') err('里程碑已保存。接续命令 /teamwork --resume '+turn.flow.teamId,'info')
       if (turn.error) err(turn.error, 'error')
       if (recovery) {
         const { currentExecution } = result.usageAccounting
@@ -1159,22 +1274,23 @@ export async function main(argv = process.argv.slice(2), { onReady } = {}) {
       }
       err(demo ? '离线示例 · 不计入用量' : usageLine(usage), demo ? 'muted' : 'info')
     }
-    if (!interactive && turn.state !== 'done') process.exitCode = turn.state === 'stopped' ? 130 : recoveryUnconfirmed ? 3 : 1
+    if (!interactive && turn.state !== 'done') process.exitCode = turn.state === 'paused'?4:turn.state === 'stopped' ? 130 : recoveryUnconfirmed ? 3 : 1
     else if (!interactive && ((v.verify && !data.demo && verification?.state !== 'passed') ||
       (reviewer && independentReview?.state !== 'reviewed'))) process.exitCode = 2
   }
-  async function start(prompt, override, room = false, material, intent) {
+  async function start(prompt, override, room = false, material, intent, advanced) {
     if (active) throw Error('已有运行中的任务')
     problem = ''
     active = {
       controller: new AbortController(),
+      pause: new AbortController(),
       notes: [],
       material,
       accepted: intent ? Promise.withResolvers() : null,
     }
     changed()
     try {
-      await run(prompt, override, room, material, intent)
+      await run(prompt, override, room, material, intent, advanced)
     } catch (error) {
       active.accepted?.reject(error)
       throw error
@@ -1185,7 +1301,7 @@ export async function main(argv = process.argv.slice(2), { onReady } = {}) {
   }
   if (!interactive) {
     let prompt = positionals.join(' ').trim()
-    if (!prompt && !process.stdin.isTTY && !v['dry-run']) {
+    if (!prompt && !process.stdin.isTTY && !v['dry-run'] && !requested?.options.resume) {
       process.stdin.setEncoding('utf8')
       for await (const chunk of process.stdin) {
         prompt += chunk
@@ -1200,6 +1316,7 @@ export async function main(argv = process.argv.slice(2), { onReady } = {}) {
         undefined,
         false,
         reference ? { files: [], images: [], text: '', reference } : undefined,
+        undefined, requested,
       )
     } finally {
       process.removeListener('SIGINT', cancel)
@@ -1217,7 +1334,7 @@ export async function main(argv = process.argv.slice(2), { onReady } = {}) {
     if (rl.closed) return
     rl.setPrompt(
       renderPrompt({
-        mode,
+        mode: advancedDefault?.mode || mode,
         brief,
         write,
         active: !!active,
@@ -1236,6 +1353,17 @@ export async function main(argv = process.argv.slice(2), { onReady } = {}) {
   }
   const showContext = () => {
     const turn = active?.turn
+    if (turn?.flow) return out(modeNames[turn.mode]+' · 第 '+turn.flow.phase+' 批 · 上限 '+turn.flow.max+' 次','info')
+    if (!turn && advancedDefault) {
+      const plan = compileAdvanced(advancedDefault.mode, advancedDefault.options, extra)
+      const estimate = advancedPreview(plan, {config, providers:status(providers), skills, autoSkills})
+      out(advancedNames[advancedDefault.mode]+' · 最多 '+estimate.calls+' 次成员调用 · 仅本轮输入 · '+
+        (write && !demo ? '最终成员可写' : '只读')+(review?' · 人工审核':''),'info')
+      for (const {role,id,model,pick} of estimate.participants)
+        out('  '+role.padEnd(7)+' @'+id+(model?' ['+model+']':'')+(pick?' · 自动选择':''))
+      if(advancedDefault.mode==='teamwork') out('Teamwork 的目标与阶段产出明文保存在本机','info')
+      return
+    }
     const target = turn?.mode || mode
     const isBrief = target === 'meeting' && (turn ? turn.brief : brief)
     const hasExtra = turn ? !!turn.nodes.extra : extra
@@ -1323,6 +1451,10 @@ export async function main(argv = process.argv.slice(2), { onReady } = {}) {
           port,
           read: snapshot,
           bridgeAction: bridge.request,
+          onSkillCatalog({skills: next, autoCandidates, autoError}) {
+            cards=next
+            catalogStatus={autoCandidates,autoError}
+          },
           controlAction: (command) => consoleControl(command, {
             cwd, providers, ceilings, changed,
             busy: !!active || write || workspaces.picking || !!accounts.pending || exiting,
@@ -1338,6 +1470,7 @@ export async function main(argv = process.argv.slice(2), { onReady } = {}) {
               }
             },
             setTeam: (next) => {
+              advancedDefault=null
               ;({ mode, extra, brief, review, config, skills, autoSkills, limits } = next)
               write = false
             },
@@ -1369,7 +1502,7 @@ export async function main(argv = process.argv.slice(2), { onReady } = {}) {
     gui = null
     await current?.close()
   }
-  function handle(line, material, intent) {
+  function handle(line, material, intent, remote = false) {
     const [cmd, ...args] = line.split(/\s+/)
     const value = line.slice(cmd.length).trim()
     if (cmd === '/projects' || cmd === '/pwd' || (cmd === '/cd' && !value)) {
@@ -1414,6 +1547,15 @@ export async function main(argv = process.argv.slice(2), { onReady } = {}) {
       out(brand, 'brand')
       out(replHelp)
       return
+    }
+    if(cmd==='/team-runs') return teamList()
+    if(cmd==='/team-report') return teamReport(value)
+    if(cmd==='/pause'){
+      if(value || active?.turn?.mode!=='teamwork' || active.gate || active.turn.nodes.final.started)
+        throw Error('仅能在 Teamwork 交付前请求阶段暂停')
+      active.pause.abort()
+      changed()
+      return out('已请求暂停，当前批次结束后保存进度')
     }
     if (cmd === '/stop') {
       accounts.stop()
@@ -1603,7 +1745,12 @@ export async function main(argv = process.argv.slice(2), { onReady } = {}) {
       return showContext()
     }
     if (cmd === '/mode') {
+      if(isAdvanced(value)) {
+        advancedDefault={mode:value,options:{}}
+        return showContext()
+      }
       if (!Object.hasOwn(modes, value)) throw Error('选择 single / swarm / meeting / parallel')
+      advancedDefault=null
       mode = value
       return showContext()
     }
@@ -1654,23 +1801,27 @@ export async function main(argv = process.argv.slice(2), { onReady } = {}) {
       write = changeToggle(value)
       return out('下一轮写入 ' + value)
     }
+    if (advancedCommand(line)) {
+      const task=(!remote && localWorkflow(line,cwd)) || parseAdvanced(line)
+      return start(task.prompt,undefined,false,material,intent,task)
+    }
     const once = taskShortcut(line)
     if (cmd.startsWith('/') && !once) throw Error('未识别命令，请使用 /help')
     if (once && !once.prompt) throw Error('请在快捷命令后输入任务内容')
     if (once?.command === '/swarm' && !once.prompt.startsWith('@'))
       out('/swarm 是会议旧别名。蜂群协作请先输入 /mode swarm，再发送任务。', 'info')
-    return start(once ? once.prompt : line, once?.mode, false, material, intent)
+    return start(once ? once.prompt : line, once?.mode, false, material, intent, !once && !line.startsWith('@')?advancedDefault:null)
   }
   function receive(line, remote = false, material, intent) {
     if (remote && exiting) throw Error('会话正在关闭，未受理任务')
     if (!line.trim() || exiting) return
     if (remote) {
       checkGuiCommand(line, { active, write })
-      out('GUI › ' + clean(line).slice(0, 200), 'info')
+      out('GUI › ' + (advancedCommand(line)?line.split(/\s+/)[0]:clean(line).slice(0, 200)), 'info')
     }
     problem = ''
     const previous = active
-    const task = handle(line.trim(), material, intent)
+    const task = handle(line.trim(), material, intent, remote)
     changed()
     if (task instanceof Promise) {
       const current = task.catch(report).finally(() => {
@@ -1694,7 +1845,10 @@ export async function main(argv = process.argv.slice(2), { onReady } = {}) {
   process.stdout.write(
     renderWelcome({
       cwd,
-      mode,
+      mode: advancedDefault?.mode || mode,
+      advanced: advancedDefault && advancedPreview(
+        compileAdvanced(advancedDefault.mode,advancedDefault.options,extra),
+        {config,providers:status(providers),skills,autoSkills}),
       extra,
       brief,
       strictH1: providers.get('codex')?.strictH1,

@@ -394,7 +394,12 @@ function processCLI(
       warning = '',
       done = false,
       outputSize = 0,
-      lastPaint = 0
+      lastPaint = 0,
+      published = ''
+    function publishText() {
+      published = answer
+      update({ text: clean(answer) })
+    }
     child.stdin.on('error', () => {})
     child.stderr.resume()
     child.on('error', () => {
@@ -425,16 +430,16 @@ function processCLI(
       if (e.actualModel) update({ actualModel: e.actualModel })
       if (e.tools) for (const tool of e.tools) update({ ...tool, log: clean(tool.log) })
       else if (e.log) update({ log: clean(e.log), actionKind: e.actionKind, exitCode: e.exitCode })
-      if (e.delta) {
+      if (typeof e.delta === 'string' && e.delta) {
         answer += e.delta
         if (Date.now() - lastPaint > 250) {
-          update({ text: clean(answer) })
+          publishText()
           lastPaint = Date.now()
         }
       }
-      if (e.message) {
+      if (typeof e.message === 'string' && e.message) {
         answer = e.message
-        update({ text: clean(answer) })
+        publishText()
       }
       if (e.error) error = e.error
       if (e.warning) warning = e.warning
@@ -452,13 +457,24 @@ function processCLI(
         if (signal.aborted) return reject(signal.reason)
       }
       if (code !== 0 || error || !done || !answer.trim()) {
-        const problem = error || warning || '请确认 CLI 登录、额度和版本，或在项目终端检查 CLI 配置'
-        const detail = localEndpoint
-          ? /HTTP 200|invalid API response|proxy request failed/i.test(problem)
+        // A provider failure can race the 250 ms paint throttle. Keep the last
+        // draft as partial text, but never publish late output after Stop.
+        if (!stopping && !signal.aborted && answer && published !== answer) publishText()
+        const problem = error || warning
+        let detail
+        if (!problem) {
+          detail = !done
+            ? '未收到完成事件，无法确认结果。请先核对本机记录，ty 未自动重发'
+            : code !== 0
+              ? '已收到完成事件，但 CLI 未正常退出。请先核对结果，ty 未自动重发'
+              : '已收到完成事件，但没有可交付的文本'
+        } else if (localEndpoint) {
+          detail = /HTTP 200|invalid API response|proxy request failed/i.test(problem)
             ? '上游网关没有返回可用的模型结果。HTTP 200 仅代表收到了响应，请检查供应商网关。'
             : '请查看 HTTP/1.1 传输记录并检查登录与服务状态'
-          : clean(problem).slice(0, 400)
-        reject(Error(provider.name + ' 退出码 ' + code + ' · ' + detail))
+        } else detail = clean(problem).slice(0, 400)
+        const exit = code === null ? '进程中断' : '退出码 ' + code
+        reject(Error(provider.name + ' ' + exit + ' · ' + detail))
       } else resolve(clean(answer))
     })
     const input =

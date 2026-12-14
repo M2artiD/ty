@@ -18,7 +18,7 @@ import {
   Undo2,
   X,
 } from 'lucide-react'
-import { modes } from '../workflow.mjs'
+import { modeNames as modes } from '../workflow.mjs'
 import { Logo } from './Visuals'
 import './handoff.css'
 

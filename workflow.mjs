@@ -1,6 +1,8 @@
 // @failureMode fail-closed
 // The browser preview and the server share this graph. An array is one parallel stage.
+import { advancedNames } from './server/advanced-plan.mjs'
 export const modes = { swarm: '蜂群协作', meeting: 'Agent 会议', parallel: '并行对比', single: '单独对话' }
+export const modeNames = { ...modes, ...advancedNames }
 export const roles = {
   plan: {
     name: '规划师',

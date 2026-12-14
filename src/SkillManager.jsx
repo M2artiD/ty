@@ -3,6 +3,7 @@ import React, { useEffect, useRef, useState } from 'react'
 import { BookOpen, Check, Search, X } from 'lucide-react'
 import { autoSkillRoles, executionGraph, graph, modes, roleName } from '../workflow.mjs'
 import './skill-manager.css'
+import { origins, SkillSyncBar, useSkillInventory } from './SkillSync'
 
 const roleLabel = (s, id) => (id === 'all' ? '全员' : roleName(s.mode, id).split(' · ')[0])
 const roleList = (s) => graph(s.mode, s.extra, s.brief).flat()
@@ -101,7 +102,18 @@ export function RoleSkillSwitches({ s, onAuto, disabled = false }) {
   )
 }
 
-export function SkillManager({ s, close, onAuto, onSkills, disabled = false }) {
+export function SkillManager({ s: initial, close, onAuto, onSkills, disabled = false, request }) {
+  const status = useSkillInventory(request)
+  const catalog = status.inventory
+  const s = catalog
+    ? {
+        ...initial,
+        cards: catalog.skills.map((item) => item.name),
+        autoCandidates: catalog.autoCandidates,
+        autoError: catalog.autoError,
+      }
+    : initial
+  const lookup = new Map((catalog?.skills || []).map((item) => [item.name, item]))
   const dialog = useRef(null)
   const lock = useRef(false)
   const [scope, setScope] = useState('all')
@@ -116,7 +128,10 @@ export function SkillManager({ s, close, onAuto, onSkills, disabled = false }) {
   const candidates = new Set(s.autoCandidates || [])
   const list = [...new Set([...(s.cards || []), ...names])].filter(
     (name) =>
-      name.toLowerCase().includes(query.trim().toLowerCase()) &&
+      [name, lookup.get(name)?.description, origins[lookup.get(name)?.source]]
+        .join(' ')
+        .toLowerCase()
+        .includes(query.trim().toLowerCase()) &&
       (filter === 'all' ||
         (filter === 'auto'
           ? candidates.has(name)
@@ -168,6 +183,7 @@ export function SkillManager({ s, close, onAuto, onSkills, disabled = false }) {
             <X />
           </button>
         </div>
+        <SkillSyncBar status={status} disabled={blocked} />
         <RoleSkillSwitches s={s} onAuto={onAuto} disabled={blocked} />
         <div className="tySkillSubtitle">
           <b>手动分配</b>
@@ -224,14 +240,26 @@ export function SkillManager({ s, close, onAuto, onSkills, disabled = false }) {
                 type="button"
                 key={name}
                 data-skill-name={name}
+                title={lookup.get(name)?.description}
                 aria-pressed={chosen}
                 disabled={blocked || (!chosen && (inherited || full))}
                 onClick={() => update(chosen ? names.filter((n) => n !== name) : [...names, name])}
               >
                 <span className="tyMark">{chosen && <Check />}</span>
-                <span>{name}</span>
+                <span>
+                  {name}
+                  {['codex', 'claude'].includes(lookup.get(name)?.source) && (
+                    <em className="tySkillOrigin">{origins[lookup.get(name)?.source]}</em>
+                  )}
+                </span>
                 <small className={candidates.has(name) ? 'tyOn' : ''}>
-                  {inherited ? '全员已选' : candidates.has(name) ? '可自动' : '仅手动'}
+                  {catalog && !lookup.has(name)
+                    ? '已缺失'
+                    : inherited
+                      ? '全员已选'
+                      : candidates.has(name)
+                        ? '可自动'
+                        : '仅手动'}
                 </small>
               </button>
             )

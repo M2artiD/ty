@@ -1,7 +1,7 @@
 {
   "name": "team-yield",
   "private": true,
-  "version": "2.0.0-preview.3",
+  "version": "2.5.0-preview.1",
   "bin": {
     "ty": "./cli.mjs",
     "hiveflow": "./cli.mjs"

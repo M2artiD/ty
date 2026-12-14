@@ -51,7 +51,25 @@ export function createTurn(request) {
     state: 'running',
   }
 }
+export function createAdvancedTurn(data, request) {
+  const nodes = {}
+  for (const job of request.jobs.flat()) {
+    nodes[job.id] = {
+      role: job.role, label:job.label, provider: job.provider.id, model: job.model,
+      skills:job.skills.map(s=>s.name), selector:!!job.selector,
+      state:'queued', actions:[], logs:[],
+    }
+  }
+  return {
+    id:data.id, mode:data.mode, prompt:data.prompt, demo:data.demo, write:request.write,
+    nodes, state:'running', notes:[], review:request.review, brief:false, started:Date.now(),
+    flow:{phase:0,max:Object.keys(nodes).length, milestones:request.advanced.spec.milestones,
+      ...(request.advanced.resume && {remainingCalls: request.advanced.remainingCalls}),
+      ...(data.mode==='teamwork' && {teamId:request.advanced.resume || data.id})},
+  }
+}
 export function reduceTurn(turn, e) {
+  if (e.flow) return { ...turn, flow:{...turn.flow,...e.flow}, ...(e.approved && {gate:null,state:'running'}) }
   if (e.taskWarning) return { ...turn, taskWarning: e.taskWarning }
   if (e.reconnecting) return { ...turn, reconnecting: true }
   if (e.snapshot) {
@@ -75,7 +93,7 @@ export function reduceTurn(turn, e) {
         ['running', 'queued'].includes(n.state)
           ? {
               ...n,
-              state: e.end === 'stopped' && n.state === 'running' ? 'stopped' : 'skipped',
+              state: n.state === 'running' && ['stopped', 'unconfirmed'].includes(e.end) ? e.end : 'skipped',
               ended: e.ended || Date.now(),
             }
           : n,

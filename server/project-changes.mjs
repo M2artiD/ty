@@ -15,7 +15,7 @@ const hidden =
 const unsafe =
   /[\u0000-\u001f\u007f-\u009f\u200b-\u200f\u202a-\u202e\u2066-\u2069\ufeff\ufffd@\\:]|(?:^|\/)\.\.(?:\/|$)|^[\/]|[a-zA-Z0-9_=-]{48,}/u
 
-function gitExecutable(cwd) {
+export function gitExecutable(cwd) {
   // Windows may look for git.exe in the working directory before PATH.
   // Resolve a concrete binary outside the project, excluding relative entries.
   for (const dir of (process.env.PATH || '').split(delimiter)) {
@@ -30,7 +30,7 @@ function gitExecutable(cwd) {
   }
 }
 
-function environment(git) {
+export function environment(git) {
   const env = {
     PATH: dirname(git),
     GIT_CONFIG_NOSYSTEM: '1',

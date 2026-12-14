@@ -17,7 +17,8 @@ import {
 } from 'node:fs'
 import { homedir } from 'node:os'
 import { isAbsolute, join, relative, resolve, sep } from 'node:path'
-import { executionGraph, modes, roleId, roleName } from '../workflow.mjs'
+import { executionGraph, modeNames as modes, roleId, roleName } from '../workflow.mjs'
+import { isAdvanced } from './advanced-plan.mjs'
 import { summarizeUsage } from '../usage.mjs'
 import { sanitizeBridgeText } from './bridge-privacy.mjs'
 
@@ -192,8 +193,8 @@ function projectEvent(mode, id, node, shared, demo) {
   )
   return {
     id,
-    role: roleId(id),
-    phase: roleName(mode, id),
+    role: isAdvanced(mode) ? node.role : roleId(id),
+    phase: isAdvanced(mode) ? clean(node.label,120) : roleName(mode, id),
     provider: vendors.has(vendor) ? vendor : 'other',
     state: node.state,
     started: timestamp(node.started),
@@ -221,7 +222,9 @@ function projectTurn(turn, sources, skills) {
   const demo = turn.demo === true,
     brief = mode === 'meeting' && turn.brief === true
   const events = []
-  const stages = executionGraph(mode, !!turn.nodes.extra, brief)
+  const stages = isAdvanced(mode) ? [Object.keys(turn.nodes).filter(id => id!=='final' &&
+    !id.startsWith('pick_') && turn.nodes[id].state!=='skipped'),['final']]
+    : executionGraph(mode, !!turn.nodes.extra, brief)
   const project = (id) => events.push(projectEvent(mode, id, turn.nodes[id], skills, demo))
   for (const stage of stages) {
     for (const id of stage) if (turn.nodes['pick_' + id]) project('pick_' + id)

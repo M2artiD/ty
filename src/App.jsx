@@ -35,6 +35,7 @@ import {
 } from 'lucide-react'
 import {
   init,
+  submitKey,
   post,
   stream,
   readSessions,
@@ -46,6 +47,7 @@ import {
   callPlan,
 } from './client'
 import { route, graph, taskShortcut } from '../workflow.mjs'
+import { advancedCommand } from '../server/advanced-plan.mjs'
 import { workbenchContext } from '../session.mjs'
 import { version } from '../package.json'
 import { Logo } from './Visuals'
@@ -284,6 +286,10 @@ function Workspace({ initial, changeProject, savedDrafts }) {
 
   async function send(demo = false, confirmed = false) {
     if (busy || lock.current.has(selected)) return
+    if (advancedCommand(text)) {
+      toast('请在 ty 主控制台的「高级执行」中运行此指令。旧工作台未发送。')
+      return
+    }
     const promptText = mention?.text ?? taskText
     if (!demo && !promptText) {
       toast('请先输入任务')
@@ -584,12 +590,7 @@ function Workspace({ initial, changeProject, savedDrafts }) {
                   setText(e.target.value)
                   setAt(e.target.value === '@')
                 }}
-                onKeyDown={(e) => {
-                  if ((e.ctrlKey || e.metaKey) && e.key === 'Enter' && !e.nativeEvent.isComposing) {
-                    e.preventDefault()
-                    send()
-                  }
-                }}
+                onKeyDown={(e) => submitKey(e, send)}
               />
               <div className="composeButtons">
                 <input hidden ref={file} type="file" onChange={attached} />

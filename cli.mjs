@@ -9,6 +9,9 @@ try {
   const args = process.argv.slice(2)
   if (args.length === 1 && ['--version', '-V'].includes(args[0])) {
     console.log(packageInfo.version)
+  } else if (args[0] === 'skills') {
+    const { skillCommand } = await import('./server/skill-sync.mjs')
+    await skillCommand(args.slice(1))
   } else if (args[0] === 'bridge') {
     const { bridgeCommand } = await import('./server/bridge-command.mjs')
     await bridgeCommand(args.slice(1))

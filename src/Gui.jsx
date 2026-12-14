@@ -1,5 +1,5 @@
 // @failureMode fail-closed
-import React, { useState, useEffect, useRef } from 'react'
+import React, { useState, useEffect, useLayoutEffect, useRef } from 'react'
 import { createRoot } from 'react-dom/client'
 import {
   FolderOpen,
@@ -28,6 +28,9 @@ import {
   ShieldCheck,
 } from 'lucide-react'
 import { ChatStream, ComposeTray, Portrait } from './ChatStream'
+import { Layers, Image, Link2 } from 'lucide-react'
+import { AdvancedPanel, previewAdvanced } from './Advanced'
+import { advancedNames, advancedLine, advancedCommand, parseAdvanced, isTaskLine } from '../server/advanced-plan.mjs'
 import library from './library.png'
 import { AppearanceProvider, AppearanceSettings, useAppearance, usePicture } from './Appearance'
 import { WorkspacePicker } from './WorkspacePicker'
@@ -44,7 +47,7 @@ import {
 } from './Attachments'
 import { modes, graph, roleName, instruction, autoSkillRoles, route, taskShortcut } from '../workflow.mjs'
 import { Logo } from './Visuals'
-import { callPlan, downloadMarkdown, transcriptAnswer } from './client'
+import { callPlan, downloadMarkdown, imeKey, submitKey, transcriptAnswer } from './client'
 import { submissions } from './submission'
 import { Operations } from './Operations'
 import { ServiceSettings } from './ServiceSettings'
@@ -57,15 +60,22 @@ import './stream.css'
 
 const modeIcons = { single: MessageSquare, meeting: MessagesSquare, swarm: GitBranch, parallel: Columns2 }
 const choices = ['single', 'swarm', 'meeting', 'parallel']
+const mentionPrefix = /^\s*@([\p{Script=Han}\w-]*)$/u
 const fmt = (n) => (Number.isFinite(n) ? n.toLocaleString('zh-CN') : '—')
 const rate = (n) => (Number.isFinite(n) ? n.toFixed(1) : '—')
 const label = (mode, id) =>
   id.startsWith('pick_') ? roleName(mode, id.slice(5)).split(' · ')[0] + ' · 选择技能' : roleName(mode, id)
 const codeReviewDraft = '审查代码。能读取本机项目的成员请查看相关模块；不能读取的成员只根据我提供的材料评审，缺少证据时请指出。按严重程度列出问题、位置和修改建议。'
+const modeHints = {
+  single: '直接与一位成员对话',
+  swarm: '拆分任务，协作后汇总',
+  meeting: '多方讨论，形成结论',
+  parallel: '分别作答，对照不同方案',
+}
 const examples = [
-  [CodeXml, '审查代码', codeReviewDraft],
-  [Bug, '排查错误', '帮我分析以下报错的根因，并给出最小修复和验证步骤。\n\n错误信息：'],
-  [ListChecks, '规划任务', '将以下任务拆成可独立执行的步骤，列出依赖和验收条件。\n\n目标：'],
+  [CodeXml, '审查代码', codeReviewDraft, '按严重程度梳理问题和建议'],
+  [Bug, '排查错误', '帮我分析以下报错的根因，并给出最小修复和验证步骤。\n\n错误信息：', '定位根因，给出修复和验证步骤'],
+  [ListChecks, '规划任务', '将以下任务拆成可独立执行的步骤，列出依赖和验收条件。\n\n目标：', '拆解步骤、依赖与验收条件'],
 ]
 function Sky() {
   const stars = Array.from({ length: 134 }, (_, i) => [
@@ -155,11 +165,13 @@ function Sky() {
 
 function Modal({ title, close, children }) {
   const ref = useRef()
-  useEffect(() => {
-    ref.current.showModal()
+  useLayoutEffect(() => {
+    const dialog = ref.current
+    dialog.showModal()
+    return () => dialog.close()
   }, [])
   return (
-    <dialog ref={ref} onCancel={close} onClick={(e) => e.target === ref.current && close()}>
+    <dialog ref={ref} aria-label={title} onCancel={close} onClick={(e) => e.target === ref.current && close()}>
       <div className="dialogInner">
         <header>
           <b>{title}</b>
@@ -210,9 +222,21 @@ function Approval({ turn, send, disabled }) {
     </section>
   )
 }
+function historyScope(s) {
+  const loaded = s.turns.length
+  const total = Math.max(loaded, Number.isSafeInteger(s.turnCount) ? s.turnCount : loaded)
+  const omitted = total - loaded
+  const clipped = s.turns.some(t => Object.values(t.nodes).some(n => n.outputClipped === true))
+  return { loaded, total, omitted, clipped }
+}
 function historyText(s) {
-  return s.turns
-    .flatMap((t) => [
+  const { loaded, total, omitted, clipped } = historyScope(s)
+  return [
+    '# ty 最近对话',
+    '导出范围：已载入 ' + loaded + ' / ' + total + ' 轮。',
+    ...(omitted ? ['较早的 ' + omitted + ' 轮未包含在此文件中。'] : []),
+    ...(clipped ? ['以下有输出仅包含控制台截取的片段，不是完整原文。'] : []),
+    ...s.turns.flatMap((t) => [
       '## ' + (t.demo ? '[演示] ' : '') + t.prompt,
       ...(t.error ? ['本轮未完成 · ' + t.error] : []),
       ...Object.entries(t.nodes)
@@ -220,7 +244,7 @@ function historyText(s) {
         .map(
           ([id, n]) =>
             '### ' +
-            label(t.mode, id) +
+            (n.label || label(t.mode, id)) +
             ' · ' +
             n.provider +
             '\n\n' +
@@ -228,8 +252,8 @@ function historyText(s) {
             [n.skillChoice || transcriptAnswer(n), n.error && '错误：' + n.error].filter(Boolean).join('\n\n'),
         ),
       ...t.notes.map((n) => '@' + n.target + ' ' + n.text),
-    ])
-    .join('\n\n')
+    ]),
+  ].join('\n\n')
 }
 function MemberEditor({ role, s, request, disabled, close }) {
   const member = s.config[role]
@@ -324,12 +348,42 @@ function Console({
   codexAction,
   bridgeAction,
   controlAction,
+  skillRequest,
   connectionIssue,
   retryConnection,
 }) {
   const [panel, setPanel] = useState(false)
+  const dismissPanel = useRef(null)
+  const panelOrigin = useRef(null)
+  const openPanel = () => {
+    panelOrigin.current = document.activeElement
+    setPanel(true)
+  }
+  useLayoutEffect(() => {
+    if (panel) {
+      dismissPanel.current?.focus({ preventScroll: true })
+    } else if (panelOrigin.current) {
+      // Don't override a deliberate focus transfer to a draft or another dialog.
+      if (document.activeElement === document.body) panelOrigin.current.focus({ preventScroll: true })
+      panelOrigin.current = null
+    }
+  }, [panel])
   const [modal, setModal] = useState(null)
   const draftKey = s.workspace?.id
+  const [advanced,selectAdvanced]=useState(()=>drafts.get(draftKey)?.advanced || null)
+  const [resumeWanted,wantResume]=useState(null)
+  const chooseAdvanced=plan=>{
+    drafts.set(draftKey,{...drafts.get(draftKey),advanced:plan})
+    selectAdvanced(plan)
+  }
+  const openAdvanced=turn=>{
+    let typedResume
+    if(!turn?.flow && advancedCommand(text)){
+      try { typedResume = parseAdvanced(text).options.resume } catch {}
+    }
+    wantResume(turn?.flow?.teamId || typedResume || null)
+    setModal('advanced')
+  }
   const [historyChoice, setHistoryChoice] = useState(null)
   const files = useFileDraft(drafts, draftKey)
   const [references, updateReferences] = useState(() => drafts.get(draftKey)?.references || [])
@@ -384,14 +438,30 @@ function Console({
   const wall = usePicture('wallpaper')
   const [showTerminal, setShowTerminal] = useState(false)
   const [mentionOpen, setMentionOpen] = useState(false)
-  const mention = text.match(/^\s*@([a-z0-9_\p{Script=Han}-]*)(?:\s|$)/iu)?.[1]?.toLowerCase()
+  const [mentionChoice, setMentionChoice] = useState(null)
+  const selectedMention = useRef(null)
+  const mention = text.match(mentionPrefix)?.[1]?.toLowerCase()
   const matchId = mention === 'ag' ? 'agy' : mention
   const mentionItems = s.providers.filter(
     (p) => (p.ready || p.auth === 'unknown') && (!mention || p.id.startsWith(matchId)),
   )
+  const showMentions = mentionOpen && mention !== undefined && !!mentionItems.length &&
+    !advanced && !s.busy && !s.write && !busyRequest && !modal && !appearance.editor
+  // Store the ID, never a row number: live provider snapshots may reorder this list.
+  const mentionIndex = showMentions ? mentionItems.findIndex((p) => p.id === mentionChoice) : -1
+  useEffect(() => {
+    selectedMention.current?.scrollIntoView({ block: 'nearest', inline: 'nearest' })
+  }, [mentionChoice, mentionIndex])
+  const pickMention = (provider) => {
+    const next = text.slice(0, text.indexOf('@')) + '@' + provider.id + ' '
+    if (next.length > 32000) return toast('加入点名后超过长度限制，请缩短草稿。')
+    setText(next)
+    setMentionOpen(false)
+    field.current?.focus()
+  }
   useEffect(() => {
     const esc = (e) => {
-      if (e.key === 'Escape' && !modal && !appearance.editor) {
+      if (e.key === 'Escape' && !imeKey(e) && !modal && !appearance.editor) {
         setPanel(false)
         setMentionOpen(false)
         setShowTerminal(false)
@@ -401,15 +471,17 @@ function Console({
     return () => removeEventListener('keydown', esc)
   }, [modal, appearance.editor])
   const modePicker = (
-    <div className="modeRow">
+    <div className="modeRow" role="group" aria-label="协作模式">
       {choices.map((k) => {
         const Icon = modeIcons[k]
         return (
           <button
             key={k}
-            aria-pressed={s.mode === k}
+            aria-pressed={!advanced && !s.advancedDefault && s.mode === k}
             disabled={s.busy || busyRequest || !online || s.write}
-            onClick={() => send('/mode ' + k)}
+            onClick={async () => {
+              if (await send('/mode ' + k)) chooseAdvanced(null)
+            }}
           >
             <Icon />
             {modes[k]}
@@ -491,7 +563,8 @@ function Console({
   const draftFiles = meeting ? supplements : files
   const filesLocked = disabled || (s.busy && !meeting) || s.write
   const area = useFileArea(draftFiles, filesLocked || modal || appearance.editor)
-  const value = meeting ? note : text
+  const resumeId=advanced?.options.resume
+  const value = meeting ? note : resumeId ? '/teamwork --resume '+resumeId : text
   const fill = meeting ? setNote : setText
   useEffect(() => {
     if (!s.busy) return
@@ -505,7 +578,7 @@ function Console({
   }, [last?.id])
   useEffect(() => {
     const area = field.current
-    if (area) {
+    if (area && !CSS.supports('field-sizing', 'content')) {
       area.style.height = 'auto'
       area.style.height = Math.min(166, area.scrollHeight) + 'px'
     }
@@ -525,14 +598,15 @@ function Console({
     extra: presetExtra,
     brief: presetBrief,
   })
-  const once = taskShortcut(text)
-  const direct = !s.busy && route(once ? once.prompt : text, s.providers)
+  const special=!s.busy && previewAdvanced(text,advanced,s)
+  const once = !special && taskShortcut(text)
+  const direct = !s.busy && !special && route(once ? once.prompt : text, s.providers)
   // Directing a task to the already configured account keeps its selected
   // model. Changing account drops that model, just as terminal.run does.
   const mentionId = direct && direct.id !== s.config.single.provider ? direct.id : undefined
   const running = s.busy && ['running', 'waiting'].includes(last?.state) ? last : null
   const previewMode = direct ? 'single' : once?.mode || s.mode
-  const preview = running
+  const preview = running && !running.flow
     ? { ...s, mode: running.mode, brief: !!running.brief, extra: !!running.nodes.extra,
         calls: Object.keys(running.nodes).length, config: { ...s.config, ...running.nodes } }
     : s.busy || previewMode === s.mode
@@ -540,10 +614,10 @@ function Console({
       : { ...s, mode: previewMode, brief: previewMode === 'meeting' && s.meetingBrief }
   if (!s.busy && preview !== s) preview.calls = callPlan(preview).calls
   const previewLabel = preview.mode === 'meeting' ? (preview.brief ? '轻量会议' : '完整会议') : modes[preview.mode]
-  const recipients = graph(preview.mode, preview.extra, preview.brief).flat()
+  const recipients = special?.participants || graph(preview.mode, preview.extra, preview.brief).flat()
     .map((role) => ({ role, id: direct?.id || s.config[role].provider }))
   const audience = [...new Set(recipients.map((r) => r.id))]
-  const isCommand = text.trimStart().startsWith('/') && !once
+  const isCommand = text.trimStart().startsWith('/') && !once && !special
   const missing = !isCommand && !s.busy && !s.demo && !s.write && audience.filter(id => {
     const provider = s.providers.find(item => item.id === id)
     return !provider?.ready && provider?.auth !== 'unknown'
@@ -557,7 +631,7 @@ function Console({
     if (historyChoice?.key === keyFor(ids)) return historyChoice.omit
     return ids.some((id) => !previous.has(id)) ? true : undefined
   }
-  const historyOption = omitHistory(audience)
+  const historyOption = special ? true : omitHistory(audience)
   const isolated = historyOption === true
   const audienceLabel = audience.map((id) => '@' + id).join('、')
   const historyHint = s.contextLength && !s.demo && !isolated ? '历史 ' + fmt(s.contextLength) + ' 字符' : '仅本轮'
@@ -573,19 +647,24 @@ function Console({
   const submit = async () => {
     const batch = draftFiles.items
     if (disabled || (!value.trim() && !batch.length) || s.write || (!meeting && s.busy)) return
+    if(special?.error) return toast(special.error)
+    if(special?.mode==='teamwork' && (batch.length || references.length))return toast('长期协作不接受附件或引用，请先移除。')
+    if(advanced && !meeting && text.trimStart().startsWith('/'))return toast('已选择高级模式。请直接输入目标，或先退出本次选择。')
     const line = meeting
       ? '/note @' + target + ' ' + (note.trim() || '请参考补充附件。')
-      : messageWithFiles(text, batch)
+      : advanced ? advancedLine(advanced.mode,advanced.options,resumeId?'':messageWithFiles(text,batch))
+        : messageWithFiles(text, batch)
     if (
       !meeting &&
       (batch.length || references.length) &&
-      (line.startsWith('!') || (line.startsWith('/') && !/^\/(?:meeting|swarm|parallel|single)\s/.test(line)))
+      (line.startsWith('!') || !isTaskLine(line))
     ) {
       return files.setError('控制指令不能携带附件或对话引用，请先移除或改为普通任务。')
     }
     if (meeting && !targets.includes(target)) return
     if (await send(line, batch, draftFiles.setError, meeting ? [] : references, historyOption)) {
       draftFiles.clear()
+      if(!meeting) chooseAdvanced(null)
       if (!meeting) setReferences([])
       fill('')
       setShowTerminal(false)
@@ -593,7 +672,28 @@ function Console({
       field.current?.focus()
     }
   }
+  const composerKey = (e) => {
+    if (imeKey(e.nativeEvent)) return
+    if (showMentions && !e.altKey && !e.shiftKey && e.currentTarget.selectionStart === text.length) {
+      const step = e.key === 'ArrowDown' ? 1 : e.key === 'ArrowUp' ? -1 : 0
+      if (step && !e.ctrlKey && !e.metaKey) {
+        e.preventDefault()
+        const count = mentionItems.length
+        const start = mentionIndex < 0 && step < 0 ? 0 : mentionIndex
+        setMentionChoice(mentionItems[(start + step + count) % count].id)
+        return
+      }
+      // Only an explicit keyboard selection consumes Enter; otherwise it still adds a line.
+      if (e.key === 'Enter' && mentionIndex >= 0) {
+        e.preventDefault()
+        if (!e.repeat) pickMention(mentionItems[mentionIndex])
+        return
+      }
+    }
+    submitKey(e, submit)
+  }
   const gateStatus = s.gate === 'write' ? '等待终端确认写入' : terminalGate ? '等待终端确认计划' : '等待计划确认'
+  const exportScope = historyScope(s)
   const status = s.stopping ? '已请求停止，等待确认' : s.gate ? gateStatus : s.busy ? '执行中' : online ? '终端已连接' : '正在重连'
   const progress = last && Object.values(last.nodes).filter((n) => n.state === 'done').length
   return (
@@ -604,9 +704,9 @@ function Console({
         <div className="shade" style={{ background: 'rgba(7,9,19,' + dim / 100 + ')' }} />
       </div>
       <div className="layout">
-        <main {...area}>
+        <main {...area} inert={panel}>
           {s.turns.length ? (
-            <ChatStream {...{ s, send, copy, disabled, Approval, approvalTurn, openTurn, openHandoff }} />
+            <ChatStream {...{ s, send, copy, disabled, Approval, approvalTurn, openTurn, openHandoff,openAdvanced }} />
           ) : (
             <section className="welcome">
               <div className="intro">
@@ -619,31 +719,54 @@ function Console({
                     <ChevronRight />
                   </button>
                   {roomButton}
-                </div>
-                <div className="introModes">{!panel && modePicker}</div>
-                <div className="sessionHubs">
-                  <button className="skillHub" title="管理全员与角色技能" onClick={() => setModal('skills')}>
-                    <BookOpen /> 技能管理 <span>{skillSummary}</span>
-                    <ChevronRight />
+                  <button className="introSettings" title="会话设置" aria-label="会话设置" onClick={openPanel}>
+                    <SlidersHorizontal /><span>会话设置</span>
                   </button>
-                  {handoffButton}
                 </div>
-                <div className="ideas">
-                  {examples.map(([Icon, name, prompt]) => (
-                    <button
-                      key={name}
-                      disabled={locked}
-                      onClick={() => {
-                        if (value.trim()) return toast('草稿已有文字，清空后才能套用示例。')
-                        fill(prompt)
-                        field.current.focus()
-                      }}
-                    >
-                      <Icon />
-                      {name}
-                      <ArrowUpRight />
+                <div className="launchGrid">
+                  <div className="launchModes">
+                    <div className="launchHeading">
+                      <b>协作模式</b>
+                      <span>{advanced || s.advancedDefault ? '已选择高级执行' : modeHints[s.mode]}</span>
+                    </div>
+                    <div className="introModes">{modePicker}</div>
+                    <button className="avEntry" onClick={() => openAdvanced()} disabled={locked}>
+                      <Layers />高级执行<small>蜂群 2.0 · 深度复核 · 编排 · 长期协作</small><ChevronRight />
                     </button>
-                  ))}
+                    <div className="sessionHubs">
+                      <button className="skillHub" title="管理全员与角色技能" onClick={() => setModal('skills')}>
+                        <BookOpen /> 技能管理 <span>{skillSummary}</span>
+                        <ChevronRight />
+                      </button>
+                      {handoffButton}
+                    </div>
+                  </div>
+                  <div className="launchDrafts">
+                    <div className="launchHeading">
+                      <b>示例草稿</b>
+                      <span>只填入，不自动发送</span>
+                    </div>
+                    <div className="ideas">
+                      {examples.map(([Icon, name, prompt, hint]) => (
+                        <button
+                          key={name}
+                          aria-label={name}
+                          title={hint}
+                          disabled={locked}
+                          onClick={() => {
+                            if (value.trim()) return toast('草稿已有文字，清空后才能套用示例。')
+                            fill(prompt)
+                            field.current.focus()
+                          }}
+                        >
+                          <Icon />
+                          {name}
+                          <small>{hint}</small>
+                          <ArrowUpRight />
+                        </button>
+                      ))}
+                    </div>
+                  </div>
                 </div>
               </div>
             </section>
@@ -693,83 +816,139 @@ function Console({
                 下一轮已请求写入。要从网页发送只读任务，请先在同一终端输入 <code>/write off</code>。
               </div>
             )}
-            {mentionOpen && !meeting && !!mentionItems.length && (
-              <div className="commands mentions">
-                {mentionItems.map((p) => (
-                  <button
-                    key={p.id}
-                    onClick={() => {
-                      setText('@' + p.id + ' ')
-                      setMentionOpen(false)
-                      field.current.focus()
-                    }}
-                  >
-                    <Logo id={p.id} />@{p.id} <small>{p.name}</small>
-                  </button>
-                ))}
-              </div>
-            )}
-            {showTerminal && (
-              <div className="commands">
-                <button title="关闭命令列表" onClick={() => setShowTerminal(false)}>
-                  <X />
-                </button>
-                {['/meeting ', '/parallel ', '/single ', '/team ', '/agent ', '/skill '].map((k) => (
-                  <button
-                    key={k}
-                    onClick={() => {
-                      if (text.trim() && text.trim() !== '/') {
-                        if (!['/meeting ', '/parallel ', '/single '].includes(k)) {
-                          return toast('草稿已有文字，请先保留草稿再使用设置指令。')
-                        }
-                        const next = k + (taskShortcut(text)?.prompt ?? text)
-                        if (next.length > 32000) return toast('加入指令后超过长度限制，请缩短草稿。')
-                        setText(next)
-                      } else setText(k)
-                      setShowTerminal(false)
-                      field.current.focus()
-                    }}
-                  >
-                    {k}
-                  </button>
-                ))}
-              </div>
-            )}
+            {!s.busy && special && <div className="avPicked">
+              <button disabled={locked} onClick={()=>openAdvanced()}><Layers/>{advancedNames[special.mode] || '高级执行'}</button>
+              <small>{special.error || (special.resuming?'按原团队接续，已完成步骤不重发':
+                '最多 '+special.calls+' 次 · 仅本轮 · '+audienceLabel)}
+                {special.mode==='teamwork' && ' · 目标与产出明文保存'}</small>
+              <button disabled={locked} aria-label="退出高级执行" onClick={()=>{
+                if(advanced) chooseAdvanced(null)
+                else if(special.typed) setText(parseAdvanced(text).prompt)
+                else if(special.error) setText(text.replace(/^\s*\S+\s*/,''))
+                else send('/mode '+s.mode)
+              }}><X/></button>
+            </div>}
             <div className="composerFrame">
+              {/* Anchor choices to the editor, not to variable-height setup warnings above it. */}
+              {showMentions && (
+                <div className="commands mentions">
+                  <span id="mention-help">↑↓ 选择 · Enter 填入 · Esc 收起</span>
+                  <div id="mention-list" role="listbox" aria-label="点名成员">
+                    {mentionItems.map((p) => (
+                      <button
+                        key={p.id}
+                        id={'mention-option-' + p.id}
+                        ref={p.id === mentionChoice ? selectedMention : null}
+                        role="option"
+                        aria-selected={p.id === mentionChoice}
+                        tabIndex={-1}
+                        onClick={() => pickMention(p)}
+                      >
+                        <Logo id={p.id} /><span>@{p.id}</span><small>{p.name}</small>
+                      </button>
+                    ))}
+                  </div>
+                </div>
+              )}
+              {showTerminal && (
+                <div className="commands">
+                  <button title="关闭命令列表" onClick={() => setShowTerminal(false)}>
+                    <X />
+                  </button>
+                  {['/meeting ', '/parallel ', '/single ', '/team ', '/agent ', '/skill '].map((k) => (
+                    <button
+                      key={k}
+                      onClick={() => {
+                        if (text.trim() && text.trim() !== '/') {
+                          if (!['/meeting ', '/parallel ', '/single '].includes(k)) {
+                            return toast('草稿已有文字，请先保留草稿再使用设置指令。')
+                          }
+                          const next = k + (taskShortcut(text)?.prompt ?? text)
+                          if (next.length > 32000) return toast('加入指令后超过长度限制，请缩短草稿。')
+                          setText(next)
+                        } else setText(k)
+                        setShowTerminal(false)
+                        field.current.focus()
+                      }}
+                    >
+                      {k}
+                    </button>
+                  ))}
+                </div>
+              )}
               <div className="composer">
-                <textarea
-                  ref={field}
-                  rows={1}
-                  value={value}
-                  aria-label={meeting ? '会议补充' : '发送给终端'}
-                  disabled={busyRequest || sendingFiles || s.write || (!meeting && s.busy)}
-                  maxLength={meeting ? 1000 : 32000}
-                  placeholder={
-                    meeting
-                      ? '给会议成员补充信息…'
-                      : s.gate
-                        ? gateStatus
-                        : s.busy
-                          ? '终端正在运行…'
-                          : s.write
-                            ? '请在终端处理本轮写入权限'
-                            : '输入消息（Ctrl+Enter 发送，@ag/@claude/@codex/@gemini 点名）…'
-                  }
-                  onChange={(e) => {
-                    fill(e.target.value)
-                    if (!meeting) {
-                      setShowTerminal(e.target.value === '/')
-                      setMentionOpen(/^\s*@[\p{Script=Han}\w-]*$/u.test(e.target.value))
+                <div className="composeEditor">
+                  <textarea
+                    ref={field}
+                    rows={1}
+                    aria-keyshortcuts="Control+Enter Meta+Enter"
+                    value={value}
+                    readOnly={!!resumeId && !meeting}
+                    aria-label={meeting ? '会议补充' : '发送给终端'}
+                    aria-autocomplete={showMentions ? 'list' : undefined}
+                    aria-controls={showMentions ? 'mention-list' : undefined}
+                    aria-describedby={showMentions ? 'mention-help' : undefined}
+                    aria-activedescendant={mentionIndex >= 0 ? 'mention-option-' + mentionChoice : undefined}
+                    disabled={busyRequest || sendingFiles || s.write || (!meeting && s.busy)}
+                    maxLength={meeting ? 1000 : 32000}
+                    placeholder={
+                      meeting
+                        ? '给会议成员补充信息…'
+                        : s.gate
+                          ? gateStatus
+                          : s.busy
+                            ? '终端正在运行…'
+                            : s.write
+                              ? '请在终端处理本轮写入权限'
+                              : advanced ? '输入任务目标…' : '输入任务，@点名 /命令'
                     }
-                  }}
-                  onKeyDown={(e) => {
-                    if (e.key === 'Escape') setShowTerminal(false)
-                    if (e.key === 'Enter' && (e.ctrlKey || e.metaKey) && !e.nativeEvent.isComposing) {
-                      e.preventDefault()
-                      submit()
-                    }
-                  }}
-                />
+                    onChange={(e) => {
+                      fill(e.target.value)
+                      if (!meeting) {
+                        setShowTerminal(e.target.value === '/')
+                        setMentionChoice(null)
+                        setMentionOpen(mentionPrefix.test(e.target.value))
+                      }
+                    }}
+                    onKeyDown={composerKey}
+                  />
+                  <div className="corner">
+                    {s.codexPreset && !s.busy && !s.write && !isCommand && !special && (
+                      <button
+                        className="fastCodexMeeting"
+                        disabled={disabled}
+                        title={
+                          (s.demo ? '试运行' : '真实调用') +
+                          ' · ' +
+                          presetCalls +
+                          ' 次调用，含 ' +
+                          presetPicks +
+                          ' 次技能选择 · ' +
+                          s.codexPreset.team.join(' / ')
+                        }
+                        onClick={startPreset}
+                      >
+                        <MessagesSquare />
+                        一键开会
+                        <span className="meetingCalls">{s.demo ? '演示 · ' : ''}{presetCalls} 次</span>
+                      </button>
+                    )}
+                    <button className="connection" title="复制本机控制台地址"
+                      aria-label={status + ' · 复制本机控制台地址'} onClick={() => copy(location.origin)}>
+                      <Link2 aria-hidden="true" />
+                      <em className={online ? '' : 'off'} />
+                      {status}
+                    </button>
+                    <span className="originTag">
+                      {isCommand ? '本机指令' : (s.demo ? '离线试运行' : '真实调用') + ' · ' +
+                        (running?.flow ? '最多 '+(running.flow.remainingCalls ?? running.flow.max)+' 次' :
+                          special ? special.calls != null?'最多 '+special.calls+' 次':'高级执行' : preview.calls + ' 次成员调用')}
+                    </span>
+                    <button className="imageButton" title="外观与背景" onClick={() => appearance.open()}>
+                      <Image />
+                    </button>
+                  </div>
+                </div>
                 {!meeting && references.length > 0 && (
                   <section className="draftRefs" aria-label="待发送的对话引用">
                     <div>
@@ -810,7 +989,7 @@ function Console({
                   </div>
                 )}
                 {!s.busy && isCommand && <small className="commandHint">本机控制指令 · 不提交模型任务</small>}
-                {!s.busy && !isCommand && !!(value.trim() || files.items.length || references.length) && (
+                {!s.busy && !special && !isCommand && !!(value.trim() || files.items.length || references.length) && (
                   <button className="sendScope" type="button" title="查看本轮接收方和历史范围"
                     disabled={locked} onClick={() => setModal('scope')}>
                     <ShieldCheck/>
@@ -836,45 +1015,16 @@ function Console({
                     panel,
                     mentionId,
                     temporaryMode: previewMode !== s.mode,
+                    advancedMode: special?.mode || running?.flow && running.mode,
+                    openAdvanced,
                   }}
                   toggleCommands={() => {
                     setMentionOpen(false)
                     setShowTerminal(!showTerminal)
                   }}
-                  togglePanel={() => setPanel(!panel)}
+                  togglePanel={openPanel}
                   open={setModal}
-                  themePick={() => appearance.open()}
                 />
-              </div>
-              <div className="corner">
-                {s.codexPreset && !s.busy && !s.write && !isCommand && (
-                  <button
-                    className="fastCodexMeeting"
-                    disabled={disabled}
-                    title={
-                      (s.demo ? '试运行' : '真实调用') +
-                      ' · ' +
-                      presetCalls +
-                      ' 次调用，含 ' +
-                      presetPicks +
-                      ' 次技能选择 · ' +
-                      s.codexPreset.team.join(' / ')
-                    }
-                    onClick={startPreset}
-                  >
-                    <MessagesSquare />
-                    一键开会
-                    <span className="meetingCalls">{s.demo ? '演示 · ' : ''}{presetCalls} 次</span>
-                  </button>
-                )}
-                <button className="connection" title="复制本机控制台地址" onClick={() => copy(location.origin)}>
-                  <em className={online ? '' : 'off'} />
-                  {status}
-                  <span>{location.host}</span>
-                </button>
-                <span className="originTag">
-                  {isCommand ? '本机指令' : (s.demo ? '离线试运行' : '真实调用') + ' · ' + preview.calls + ' 次成员调用'}
-                </span>
               </div>
             </div>
           </div>
@@ -882,10 +1032,10 @@ function Console({
         {panel && (
           <>
             <div className="cover" onClick={() => setPanel(false)} />
-            <aside>
+            <aside role="dialog" aria-modal="true" aria-label="控制面板">
               <div className="row panelTitle">
                 <b>控制面板</b>
-                <button className="dismiss" title="收起" onClick={() => setPanel(false)}>
+                <button ref={dismissPanel} className="dismiss" title="收起" onClick={() => setPanel(false)}>
                   <X />
                 </button>
                 <button className="reset" title="新会话" disabled={locked} onClick={() => setModal('new')}>
@@ -902,6 +1052,7 @@ function Console({
                 <div className="push" />
                 <button
                   title="导出最近对话"
+                  aria-describedby={exportScope.omitted || exportScope.clipped ? 'ty-export-scope' : undefined}
                   disabled={!last}
                   onClick={() => downloadMarkdown('ty-session', historyText(s))}
                 >
@@ -909,8 +1060,14 @@ function Console({
                   导出
                 </button>
               </div>
+              {(exportScope.omitted > 0 || exportScope.clipped) && (
+                <p id="ty-export-scope" role="note">
+                  导出仅含已载入 {exportScope.loaded} / {exportScope.total} 轮{exportScope.clipped ? '，部分输出已截取' : ''}。
+                </p>
+              )}
               {modePicker}
-              <div className="opLaunchers">
+              <button className="avEntry" disabled={locked} onClick={()=>openAdvanced()}><Layers/>高级执行<small>四种模式</small><ChevronRight/></button>
+              <div className="opLaunchers" role="group" aria-label="项目与运行管理">
                 <button onClick={() => setModal('tasks')}><ClipboardList/>任务中心</button>
                 <button onClick={() => setModal('limits')}><Gauge/>运行限制</button>
                 <button disabled={locked} onClick={() => setModal('services')}><KeyRound/>模型与 API 账号</button>
@@ -1074,6 +1231,20 @@ function Console({
           </>
         )}
       </div>
+      {modal==='advanced' && <AdvancedPanel s={s}
+        selected={advanced || (special?.typed ? special.def : null)}
+        draftIssue={special?.error || (text.trimStart().startsWith('/') && !special?.typed ? '请先保留或清空已有指令。' : null)}
+        close={close} request={controlAction}
+        disabled={locked} hasDraft={!!((special?.resuming ? special.def.prompt : text.trim()) || files.items.length || references.length)} resumeWanted={resumeWanted}
+        apply={plan=>{
+          if(advancedCommand(text)) {
+            try { setText(parseAdvanced(text).prompt) } catch {return toast('请先检查已有指令格式。')}
+          } else if(text.trim().startsWith('/')) return toast('请先保留或清空已有指令。')
+          chooseAdvanced(plan)
+          setPanel(false)
+          close()
+          requestAnimationFrame(()=>field.current?.focus())
+        }}/>}
       {['tasks','limits','changes','doctor'].includes(modal) && (
         <Operations s={s} initial={modal} close={close} request={controlAction} disabled={disabled}
           jump={(id) => {
@@ -1160,6 +1331,7 @@ function Console({
             className="main"
             onClick={async () => {
               if (await send('/new')) {
+                chooseAdvanced(null)
                 files.clear()
                 setReferences([])
                 close()
@@ -1173,6 +1345,7 @@ function Console({
       {modal === 'skills' && (
         <SkillManager
           {...{ s: preview, close, disabled }}
+          request={skillRequest}
           onAuto={(role, on) =>
             send('/auto-skills ' + (role === 'all' ? '' : role + ' ') + (on ? 'on' : 'off'))
           }
@@ -1209,22 +1382,25 @@ function App() {
     clearTimeout(timer.current)
     timer.current = setTimeout(() => message(''), 4000)
   }
-  const refresh = async () => {
+  const serviceChanged = () => Object.assign(Error('本机服务已更换，请复制草稿后刷新页面。'), { replaced: true })
+  const refresh = async (cancelled = () => false) => {
     const result = await fetch('/api/gui', { signal: AbortSignal.timeout(12000) }).then((r) => r.json())
-    if (!result?.state || !result.token) throw Error('没有收到会话')
-    if (token.current && token.current !== result.token)
-      throw Object.assign(Error('本机服务已更换，请复制草稿后刷新页面。'), { replaced: true })
+    if (cancelled()) return
+    if (!result?.state || !result.token || !result.streamId) throw Error('没有收到会话')
+    if (token.current && token.current !== result.token) throw serviceChanged()
     token.current = result.token
     if (!current.current || current.current.revision <= result.state.revision) {
       current.current = result.state
       set(result.state)
     }
+    return result.streamId
   }
   useEffect(() => {
     let events, timerId, cancelled = false, failures = 0
     function disconnected(error) {
       if (cancelled) return
       events?.close()
+      events = null
       clearTimeout(timerId)
       connected(false)
       if (error?.replaced) return setConnectionIssue(error.message)
@@ -1239,11 +1415,13 @@ function App() {
     async function connect() {
       try {
         // Verify the original session before accepting events from a reused port.
-        await refresh()
+        const streamId = await refresh(() => cancelled)
         if (cancelled) return
-        events = new EventSource('/api/events')
-        events.onmessage = (e) => {
-          if (cancelled) return
+        const source = new EventSource('/api/events')
+        events = source
+        source.onmessage = (e) => {
+          if (cancelled || events !== source) return
+          if (e.lastEventId !== streamId) return disconnected(serviceChanged())
           let state
           try { state = JSON.parse(e.data) } catch { return disconnected() }
           if (state.revision >= (current.current?.revision || 0)) {
@@ -1254,7 +1432,7 @@ function App() {
           setConnectionIssue('')
           connected(true)
         }
-        events.onerror = disconnected
+        source.onerror = () => { if (events === source) disconnected() }
       } catch (e) { disconnected(e) }
     }
     connect()
@@ -1279,6 +1457,7 @@ function App() {
       }
       const result = await post({
         endpoint, payload, revision: s.revision, project: s.workspace.id, token: token.current,
+        onRecovered: () => toast('原任务已受理，未重复发送。'),
       })
       await refresh().catch(() => toast('操作已受理，页面同步暂时失败。请勿重复发送。'))
       return result
@@ -1302,6 +1481,19 @@ function App() {
     request('workspace', { workspace: { action, payload, source: s.workspace.id } })
   const bridgeAction = (action, params = {}) =>
     request('bridge', { bridge: { ...params, action, project: s.workspace.id } })
+  const skillRequest = async (data) => {
+    if (!online) throw Error('本机终端未连接')
+    const project=s.workspace.id
+    const res=await fetch('/api/skills',{
+      method:'POST',
+      headers:{'x-ty-gui':token.current,'x-ty-project':project,'content-type':'application/json'},
+      body:JSON.stringify(data),
+      signal:AbortSignal.timeout(15000),
+    })
+    const result=await res.json()
+    if (!res.ok || current.current?.workspace?.id!==project) throw Error(result.error||'请重新打开技能管理')
+    return result
+  }
   const controlAction = async (action, params = {}) => {
     const project = s.workspace.id
     if (action !== 'tasks') return request('control', { control: { ...params, action, project } })
@@ -1342,6 +1534,7 @@ function App() {
           workspaceAction,
           bridgeAction,
           controlAction,
+          skillRequest,
           connectionIssue,
           retryConnection,
           codexAction,

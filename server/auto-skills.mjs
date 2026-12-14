@@ -11,7 +11,7 @@ export function enableAutoSkills(request, { home, maxCalls } = {}) {
   if (jobs.some((job) => job.selector)) return
   const byRole = new Map()
   for (const job of jobs) {
-    const id = roleId(job.id)
+    const id = job.role || roleId(job.id)
     if (!byRole.has(id)) byRole.set(id, [])
     byRole.get(id).push(job)
   }
@@ -32,7 +32,8 @@ export function enableAutoSkills(request, { home, maxCalls } = {}) {
     return
   }
   const calls = jobs.length + recipients.length
-  if (maxCalls && calls > maxCalls) throw Error('含技能选择共需 ' + calls + ' 次调用，超过上限 ' + maxCalls)
+  const cap = maxCalls ?? (request.advanced ? 100 : undefined)
+  if (cap && calls > cap) throw Error('含技能选择共需 ' + calls + ' 次调用，超过上限 ' + cap)
   const catalog = autoCatalog(home)
   const used = new Map(jobs.flatMap((job) => job.skills.map((s) => [s.name, s])))
   let chars = [...used.values()].reduce((sum, s) => sum + s.text.length, 0)
@@ -51,8 +52,8 @@ export function enableAutoSkills(request, { home, maxCalls } = {}) {
       JSON.stringify({
         mode: request.mode,
         brief: request.brief,
-        role: target.id,
-        roleName: roleName(request.mode, target.id),
+        role: target.role || target.id,
+        roleName: target.label || roleName(request.mode, target.id),
         responsibility: target.task,
         task: request.prompt,
         available: catalog.available(used, chars),
@@ -60,6 +61,7 @@ export function enableAutoSkills(request, { home, maxCalls } = {}) {
       }).replaceAll('$', '\\u0024')
     pickers.set(target.id, {
       id: 'pick_' + target.id,
+      ...(target.role && { role: target.role, label: target.label + ' · 选择技能' }),
       provider: target.provider,
       model: target.model,
       skills: [],
@@ -115,6 +117,15 @@ export function enableAutoSkills(request, { home, maxCalls } = {}) {
         },
       },
     })
+  }
+  if (request.advanced) {
+    // Select once per role before any dynamic branch, including those which
+    // might never be taken. Keep the preview in the same order as dispatch.
+    const all = [...pickers.values()]
+    const waves = []
+    for (let i = 0; i < all.length; i += 3) waves.push(all.slice(i, i + 3))
+    request.jobs = [...waves, ...request.jobs]
+    return
   }
   request.jobs = request.jobs.flatMap((stage) => {
     const selections = stage.map((job) => pickers.get(job.id)).filter(Boolean)

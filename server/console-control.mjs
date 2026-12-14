@@ -1,5 +1,6 @@
 // @failureMode fail-closed
 import { createTaskStore } from './task-store.mjs'
+import { teamJournal } from './team-journal.mjs'
 import { serviceSettings } from './service-settings.mjs'
 import { projectChanges } from './project-changes.mjs'
 import { applyPreset, createPreset, member as checkedMember, rolePrompt } from '../team-presets.mjs'
@@ -25,8 +26,12 @@ export function checkedLimits(input, ceilings = {}) {
 // Caller checks GUI authentication, project and revision before this point.
 export function consoleControl(command, { cwd, providers, busy, ceilings, saveLimits, changed, readTeam, setTeam, availableAccounts, checkSkills }) {
   const { action } = command
+  if (action === 'team-report' && ['action,id','action,id,step'].includes(Object.keys(command).sort().join())) {
+    return teamJournal(cwd).report(command.id,command.step)
+  }
   if (Object.keys(command).length === 1) {
     if (action === 'tasks') return createTaskStore(cwd).list()
+    if (action === 'team-runs') return {items:teamJournal(cwd).list()}
     if (action === 'doctor') return import('./doctor.mjs').then(({ doctor }) => doctor({ cwd }))
     if (action === 'changes') return projectChanges(cwd, providers)
     if (action === 'memory') return projectMemory(cwd, command)

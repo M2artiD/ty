@@ -15,7 +15,7 @@ import { roles, roleName, roleId } from '../workflow.mjs'
 import { MeetingHeader, MeetingNotes } from './Meeting'
 import { MemberUsage, TurnUsage } from './Usage'
 import { Bot, Logo } from './Visuals'
-import { post, live, transcriptAnswer, partialAnswer } from './client'
+import { post, live, transcriptAnswer, answerCopyLabel } from './client'
 
 const states = {
   running: '运行中',
@@ -66,7 +66,7 @@ function Reply({ id, node: n, providers, mode, toast, demo }) {
   const copy = () =>
     navigator.clipboard
       .writeText(transcriptAnswer(n))
-      .then(() => toast(partialAnswer(n) ? '已复制带标记的未完成片段' : '已复制回答'))
+      .then(() => toast('已' + answerCopyLabel(n)))
       .catch(() => toast('未能访问剪贴板'))
   if (n.selector) {
     return (
@@ -96,10 +96,15 @@ function Reply({ id, node: n, providers, mode, toast, demo }) {
           {!demo && <MemberUsage node={n} />}
           {n.text && (
             <>
-              <button className="icon" onClick={copy} title={partialAnswer(n) ? '复制未完成片段' : '复制回答'}>
+              <button className="icon" onClick={copy} title={answerCopyLabel(n)} aria-label={answerCopyLabel(n)}>
                 <Copy />
               </button>
-              <button className="icon" onClick={() => setFold(!fold)} title={fold ? '展开回答' : '收起回答'}>
+              <button
+                className="icon"
+                onClick={() => setFold(!fold)}
+                title={fold ? '展开回答' : '收起回答'}
+                aria-expanded={!fold}
+              >
                 <ChevronDown className={fold ? '' : 'up'} />
               </button>
             </>

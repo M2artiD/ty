@@ -1,7 +1,7 @@
 // @failureMode fail-closed
-import React, { useEffect, useRef, useState } from 'react'
+import React, { useEffect, useLayoutEffect, useRef, useState } from 'react'
 import { Activity, CircleCheck, ClipboardList, FileDiff, Gauge, RefreshCw, X, CircleAlert, ChevronRight } from 'lucide-react'
-import { modes, roleName } from '../workflow.mjs'
+import { modeNames as modes, roleName } from '../workflow.mjs'
 import './operations.css'
 
 const tabs = {
@@ -12,7 +12,7 @@ const tabs = {
 }
 const states = {
   running: '执行中', failed: '失败', stopped: '已停止', interrupted: '异常中断', unconfirmed: '回执未确认',
-  reviewed: '已核对', done: '已完成', ok: '通过', warn: '请留意', error: '不可用',
+  reviewed: '已核对', done: '执行已完成', paused: '已暂停', ok: '通过', warn: '请留意', error: '不可用',
 }
 const format = (n) => n == null ? '—' : n.toLocaleString('zh-CN')
 const fields = [
@@ -115,41 +115,90 @@ function Limits({ s, request, disabled }) {
     </div>
   </form>
 }
-function Tasks({ rows, s, jump, reedit }) {
-  const checks = { passed: '通过', failed: '未通过', unverified: '未确认' }
-  const opinions = { reviewed: '有结果', skipped: '未执行', unconfirmed: '未确认',
-    no_issue_seen: '未发现明显问题', needs_changes: '建议修改', inconclusive: '证据不足' }
+const checks = { passed: '通过', failed: '未通过', unverified: '未确认' }
+const opinions = { reviewed: '结论未记录', skipped: '未执行', unconfirmed: '未确认',
+  no_issue_seen: '未发现明显问题', needs_changes: '建议修改', inconclusive: '证据不足' }
+
+// A successful process exit isn't an acceptance decision. Preserve the execution
+// state in the ledger, but surface adverse receipts in the first line of the card.
+function taskBadge(row, waiting, opinion) {
+  if (waiting) return [waiting, 'warn']
+  if (row.state !== 'done') return [states[row.state] || '未知', row.state]
+  if (row.verification === 'failed') return ['执行已结束 · 本地验收未通过', 'error']
+  if (opinion && opinion !== 'no_issue_seen')
+    return ['执行已结束 · 复核' + (opinions[opinion] || '未确认'), 'warn']
+  if (row.verification === 'unverified') return ['执行已结束 · 本地验收未确认', 'warn']
+  if (row.verification === 'passed') return ['执行已结束 · 本地验收通过', 'ok']
+  return [states.done, 'done']
+}
+
+function taskUsage(row) {
+  if (row.demo) return ''
+  if (row.attempts === 0) return ' · 无新调用'
+  if (row.total == null) return ' · 用量未上报'
+  return (row.reported < row.attempts ? ' · 部分上报 ' : ' · 已报 ') + format(row.total) + ' tok'
+}
+
+// Filter only the loaded ledger snapshot. Neither a filter nor an automatic
+// refresh may change the task's state or turn a stale receipt into a new one.
+const taskFilters = { all: '全部', running: '执行中', attention: '需关注' }
+const attentionTones = new Set(['failed', 'error', 'warn', 'interrupted', 'unconfirmed', 'paused'])
+
+function Tasks({ rows, s, jump, reedit, stale }) {
+  const [filter, setFilter] = useState('all')
+  const entries = rows.map(row => {
+    const turn = s.turns.find(t => t.id === row.id)
+    const running = row.state === 'running'
+    const live = running && s.busy && turn && turn === s.turns.at(-1)
+    const waiting = live && s.stopping ? '等待停止确认' : live && turn.state === 'waiting' ? '等待审批' : ''
+    const opinion = row.independentReview === 'reviewed' ? row.reviewVerdict || 'reviewed' : row.independentReview
+    const [label, tone] = taskBadge(row, waiting, opinion)
+    return { row, turn, opinion, label, tone, running, attention: attentionTones.has(tone) }
+  })
+  const groups = {
+    all: entries,
+    running: entries.filter(entry => entry.running),
+    attention: entries.filter(entry => entry.attention),
+  }
+
   return <>
-    <p>当前项目最近 50 条记录 · 仅保存状态和统计。运行中的任务会自动刷新，当前会话可查看发言。</p>
-    {!rows.length && <p className="opEmpty">当前项目暂无记录</p>}
-    {rows.map((row) => {
-      const turn = s.turns.find((t) => t.id === row.id)
-      const live = s.busy && turn?.id === s.turns.at(-1)?.id && row.state === 'running'
-      const label = live && s.stopping ? '等待停止确认' : live && turn?.state === 'waiting' ? '等待审批' : states[row.state]
-      const canEdit = turn && ['failed','stopped'].includes(turn.state) && !s.busy && !s.write
+    {(rows.length > 0 || filter !== 'all') && <div className="opFilters" role="group" aria-label="筛选任务">
+      {Object.entries(taskFilters).map(([key, name]) => (
+        <button key={key} type="button" aria-pressed={key === filter} onClick={() => setFilter(key)}>
+          {name} <span>{groups[key].length}</span>
+        </button>
+      ))}
+    </div>}
+    {!rows.length && !stale && <p className="opEmpty">当前项目暂无记录</p>}
+    {rows.length > 0 && !groups[filter].length && <p className="opEmpty" role="status">
+      {stale ? '上次读取的记录' : '已加载的记录'}中没有“{taskFilters[filter]}”任务。
+      <button type="button" onClick={() => setFilter('all')}>查看全部</button>
+    </p>}
+    {groups[filter].map(({ row, turn, opinion, label, tone }) => {
+      const canEdit = !stale && turn && ['failed','stopped'].includes(turn.state) && !s.busy && !s.write
       return <article className="opRow" key={row.id}>
         <div className="opMeta">
           <b>{modes[row.mode]} · {row.demo ? '演示' : row.write ? '写入' : '只读'}</b>
-          <span data-state={row.state}>{label || '未知'}</span>
+          <span className="opBadge" data-state={stale ? 'warn' : tone}>{stale ? '上次：' : ''}{label}</span>
         </div>
-        <div className="opMeta"><small>{new Date(row.started).toLocaleString('zh-CN',{hour12:false})}</small>
-          <small>阶段 {row.stage} · 完成 {row.completed}/{row.calls} · 已报 {format(row.total)} tok</small></div>
+        <div className="opMeta opCounts"><small>{new Date(row.started).toLocaleString('zh-CN',{hour12:false})}</small>
+          <small>{row.stage > 0 && '阶段 ' + row.stage + ' · '}完成 {row.completed}/{row.calls}{taskUsage(row)}</small></div>
         {row.attempts != null && !row.demo && <small>本次尝试 {row.attempts} 项 · 复用 {row.reused} 项 · 用量上报 {row.reported}/{row.attempts} 项</small>}
         {row.state === 'unconfirmed' && <p role="alert">无法确认上次请求的结果或用量。未自动重发，请先核对上游记录。</p>}
-        {(row.verification || row.independentReview) && <p>
-          {row.verification && '本地验收：' + (checks[row.verification] || '未知')}
-          {row.verification && row.independentReview && ' · '}
-          {row.independentReview && '文字复核：' + (opinions[row.reviewVerdict || row.independentReview] || '未知')}
-        </p>}
-        <div className="opMeta"><code title={row.id}>{row.id}</code>
+        {(row.verification || row.independentReview) && <div className="opReceipts">
+          {row.verification && <span>本地验收：{checks[row.verification] || '未知'}</span>}
+          {opinion && <span>文字复核：{opinions[opinion] || '未知'}</span>}
+        </div>}
+        <div className="opMeta opIdentity"><code title={row.id}>{row.id}</code>
           <div className="opActions">
             {canEdit && <button onClick={() => reedit(turn)}>重编任务</button>}
             {turn && <button onClick={() => jump(turn.id)}>查看<ChevronRight/></button>}
           </div>
         </div>
-        {row.write && row.state === 'interrupted' && <p role="alert">写锁仍保留。先核对进程与文件改动，再在原工作区终端确认。<code>ty tasks review {row.id} --confirm</code></p>}
+        {!stale && row.write && row.state === 'interrupted' && <p role="alert">写锁仍保留。先核对进程与文件改动，再在原工作区终端确认。<code>ty tasks review {row.id} --confirm</code></p>}
       </article>
     })}
+    <small className="opLegend">最多显示本项目 50 条记录，只保存状态与统计。执行时自动刷新，可查看当前会话的发言。</small>
   </>
 }
 
@@ -163,26 +212,41 @@ export function Operations({ s, initial, close, request, disabled, jump, reedit 
   const latest = useRef(request)
   latest.current = request
   const activeTask = tab === 'tasks' && !!s.busy
-  useEffect(() => { dialog.current.showModal() }, [])
+  // Close before React detaches the dialog so the browser can restore its opener.
+  useLayoutEffect(() => {
+    const desk = dialog.current
+    desk.showModal()
+    return () => desk.close()
+  }, [])
   useEffect(() => {
-    let alive = true, timer
-    setError('')
+    let alive = true, timer, retry = 2000
     if (tab === 'limits') return
     async function read(initial) {
       if (initial) setBusy(true)
-      let repeat = activeTask
+      let delay = 0
       try {
         const data = await latest.current(tab)
         if (!alive) return
+        if (tab === 'tasks') {
+          // A failed SQLite lookup also returns items: []; it is not an empty project.
+          if (data?.warning || !Array.isArray(data?.items)) throw Error(data?.warning || '任务记录格式异常')
+          if (activeTask || data.items.some(row => row.state === 'running')) delay = 2000
+          retry = 2000
+        }
         setError('')
         setResult(data)
-        if (tab === 'tasks' && data?.items?.some(row => row.state === 'running')) repeat = true
       } catch (e) {
-        if (alive) setError('未能更新，显示的记录可能已过期。' + e.message)
+        if (!alive) return
+        // Only retry the read-only task list GET, never a control action.
+        if (tab === 'tasks') {
+          delay = retry
+          retry = Math.min(30000, retry * 2)
+        }
+        setError('未能更新，显示的记录可能已过期。' + e.message + (delay ? `（${delay / 1000} 秒后重新读取）` : ''))
       } finally {
         if (alive) {
           setBusy(false)
-          if (repeat) timer = setTimeout(() => read(false), 2000)
+          if (delay) timer = setTimeout(() => read(false), delay)
         }
       }
     }
@@ -192,30 +256,32 @@ export function Operations({ s, initial, close, request, disabled, jump, reedit 
   const data = result
   return <dialog className="opDesk" aria-label="项目控制台" ref={dialog} onCancel={close} onClick={e => e.target === dialog.current && close()}>
     <div className="dialogInner">
-      <header><b>项目控制台</b><small>{s.project}</small>
-        {tab !== 'limits' && <button disabled={busy || disabled} title="刷新当前页" onClick={() => bump(refresh+1)}><RefreshCw/></button>}
+      <header><b>项目控制台</b><small title={s.project}>{s.project}</small>
+        {tab !== 'limits' && <button disabled={busy || disabled} aria-label="刷新当前页" title="刷新当前页" onClick={() => bump(refresh+1)}><RefreshCw/></button>}
         <button aria-label="关闭项目控制台" onClick={close}><X/></button>
       </header>
-      <nav>{Object.entries(tabs).map(([key, [Icon, name]]) =>
-        <button key={key} aria-pressed={key === tab} disabled={busy} onClick={() => { if (key !== tab) { setResult(null); select(key) } }}>
+      <nav aria-label="控制台页面">{Object.entries(tabs).map(([key, [Icon, name]]) =>
+        <button key={key} aria-pressed={key === tab} disabled={busy} onClick={() => { if (key !== tab) { setError(''); setResult(null); select(key) } }}>
           <Icon/>{name}</button>
       )}</nav>
-      {busy && <p role="status">正在读取本机状态…</p>}
-      {(error || data?.warning) && <p role="alert">{error || data.warning}</p>}
-      {tab === 'tasks' && data?.items && <Tasks rows={data.items} {...{s, jump, reedit}} />}
-      {tab === 'limits' && <Limits key={s.workspace?.id} {...{s, request}} disabled={disabled || s.busy || s.write} />}
-      {tab === 'doctor' && data?.checks && <>
-        <p>只检查本机配置，不登录账号、不发送推理请求。未启用的可选功能不影响其他任务。</p>
-        {data.checks.map((check) => <div className="opCheck" key={check.name}>
-          <span data-state={check.state}>{check.state === 'ok' ? <CircleCheck/> : <CircleAlert/>}{states[check.state]}</span>
-          <b>{check.name}</b><small>{check.detail}</small></div>)}
-      </>}
-      {tab === 'changes' && data && <>
-        <p>当前目录的 Git 状态可能包含任务前的修改。数字分别表示新增行和删除行，未展示文件内容。</p>
-        {!data.repo ? <p>{data.files || '当前目录没有可读取的 Git 仓库。'}</p> :
-          [['文件状态',data.files],['未暂存',data.diff],['已暂存',data.staged]].map(([label,text]) =>
-            <section key={label}><b>{label}</b><pre>{text || '无变更'}</pre></section>)}
-      </>}
+      <div className="opBody" key={tab}>
+        {busy && <p role="status">正在读取本机状态…</p>}
+        {(error || data?.warning) && <p role="alert">{error || data.warning}</p>}
+        {tab === 'tasks' && data?.items && <Tasks rows={data.items} stale={!!error} {...{s, jump, reedit}} />}
+        {tab === 'limits' && <Limits key={s.workspace?.id} {...{s, request}} disabled={disabled || s.busy || s.write} />}
+        {tab === 'doctor' && data?.checks && <>
+          <p>只检查本机配置，不登录账号、不发送推理请求。未启用的可选功能不影响其他任务。</p>
+          {data.checks.map((check) => <div className="opCheck" key={check.name}>
+            <span data-state={check.state}>{check.state === 'ok' ? <CircleCheck/> : <CircleAlert/>}{states[check.state]}</span>
+            <b>{check.name}</b><small>{check.detail}</small></div>)}
+        </>}
+        {tab === 'changes' && data && <>
+          <p>当前目录的 Git 状态可能包含任务前的修改。数字分别表示新增行和删除行，未展示文件内容。</p>
+          {!data.repo ? <p>{data.files || '当前目录没有可读取的 Git 仓库。'}</p> :
+            [['文件状态',data.files],['未暂存',data.diff],['已暂存',data.staged]].map(([label,text]) =>
+              <section key={label}><b>{label}</b><pre>{text || '无变更'}</pre></section>)}
+        </>}
+      </div>
     </div>
   </dialog>
 }

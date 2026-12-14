@@ -8,7 +8,9 @@ import { lstatSync, readFileSync } from 'node:fs'
 import { extname, join } from 'node:path'
 import { fileURLToPath } from 'node:url'
 import { createAppearanceStore } from './appearance.mjs'
+import { createSkillSync } from './skill-sync.mjs'
 import { parseAttachments } from './attachments.mjs'
+import { extraCommands, advancedCommand } from './advanced-plan.mjs'
 
 const dist = fileURLToPath(new URL('../dist/', import.meta.url))
 const types = {
@@ -29,6 +31,8 @@ const maxReceipts = 8192
 const validRevision = (value) => Number.isSafeInteger(value) && value >= 0
 const validId = /^[a-f0-9]{8}-[a-f0-9]{4}-[1-8][a-f0-9]{3}-[89ab][a-f0-9]{3}-[a-f0-9]{12}$/i
 const controls = new Set([
+  ...extraCommands.map(name=>name.slice(1)),
+  'pause',
   'mode',
   'agent',
   'provider',
@@ -176,7 +180,7 @@ async function readCommand(req, workspaceRequest, codexRequest, limit, bridgeReq
     !validRevision(revision) ||
     typeof line !== 'string' ||
     !line.trim() ||
-    line.length > 32000 ||
+    line.length > (advancedCommand(line) ? 61000 : 32000) ||
     /[\x00-\x08\x0b\x0c\x0e-\x1f\x7f-\x9f]/.test(line)
   )
     throw Error()
@@ -185,8 +189,8 @@ async function readCommand(req, workspaceRequest, codexRequest, limit, bridgeReq
   if (trimmed.startsWith('/')) {
     const name = trimmed.slice(1).split(/\s/, 1)[0]
     if (!controls.has(name)) throw Error()
-    if (reference && !['meeting', 'swarm', 'parallel', 'single'].includes(name)) throw Error()
-    if (attachments && !['meeting', 'swarm', 'parallel', 'single', 'note'].includes(name)) throw Error()
+    if (reference && !advancedCommand(line) && !['meeting', 'swarm', 'parallel', 'single'].includes(name)) throw Error()
+    if (attachments && !advancedCommand(line) && !['meeting', 'swarm', 'parallel', 'single', 'note'].includes(name)) throw Error()
     if (name === 'extra' && !/^\/extra\s+(?:on|off)$/.test(trimmed)) throw Error()
     if (
       name === 'auto-skills' &&
@@ -201,7 +205,7 @@ async function readCommand(req, workspaceRequest, codexRequest, limit, bridgeReq
     )
       throw Error()
     if (
-      !['note', 'approve', 'meeting', 'swarm', 'parallel', 'single'].includes(name) &&
+      !advancedCommand(line) && !['note', 'approve', 'meeting', 'swarm', 'parallel', 'single'].includes(name) &&
       /[\r\n]/.test(trimmed)
     )
       throw Error()
@@ -276,6 +280,7 @@ export async function startGui({
   codexAction,
   bridgeAction,
   controlAction,
+  onSkillCatalog,
   acceptReference,
   appearanceHome,
   receiptLimit = maxReceipts,
@@ -285,9 +290,17 @@ export async function startGui({
   if (!Number.isInteger(port) || port < 0 || port > 65535) throw Error('控制台端口必须是 0 到 65535 的整数')
   if (typeof read !== 'function' || typeof dispatch !== 'function') throw Error('控制台需要会话和指令处理器')
   const token = randomBytes(32).toString('hex')
+  // A port can be reused between GET /api/gui and the EventSource handshake.
+  // Correlate snapshots with their server instance, never with the capability.
+  const streamId = randomBytes(16).toString('hex')
+  const frameFor = json => 'id: ' + streamId + '\ndata: ' + json + '\n\n'
   const appearance = createAppearanceStore(appearanceHome)
   const clients = new Set()
   const receipts = new Map()
+  const skillRequest = createSkillSync({busy:()=>{
+    const state=read()
+    return closing || state.busy || state.write || state.workspace?.picking || state.accountPending
+  }})
   let uploading = false
   let parsing = false
   let timer, closing
@@ -298,7 +311,7 @@ export async function startGui({
       if (!clients.size || closing) return
       let frame
       try {
-        frame = 'data: ' + snapshot(read) + '\n\n'
+        frame = frameFor(snapshot(read))
       } catch {
         for (const client of clients) client.end()
         return
@@ -327,7 +340,7 @@ export async function startGui({
       return fail(res, 403, '禁止跨站访问')
     if (method === 'GET' && url === '/api/gui') {
       const json = snapshot(read)
-      return response(res, 200, '{"token":"' + token + '","state":' + json + '}')
+      return response(res, 200, '{"token":"' + token + '","streamId":"' + streamId + '","state":' + json + '}')
     }
     if (method === 'GET' && url === '/api/events') {
       if (clients.size >= maxStreams) return fail(res, 429, '已达到控制台连接上限')
@@ -339,7 +352,7 @@ export async function startGui({
       })
       clients.add(res)
       res.once('close', () => clients.delete(res))
-      res.write('data: ' + json + '\n\n')
+      res.write(frameFor(json))
       return
     }
     const visual = url === '/api/appearance' || url.startsWith('/api/appearance?')
@@ -350,9 +363,10 @@ export async function startGui({
     const codexRequest = url === '/api/codex' && typeof codexAction === 'function'
     const bridgeRequest = url === '/api/bridge' && typeof bridgeAction === 'function'
     const controlRequest = url === '/api/control' && typeof controlAction === 'function'
+    const skillsRequest = url === '/api/skills' && typeof onSkillCatalog === 'function'
     if (
       !visual && !receipt && !tasks &&
-      (method !== 'POST' || (url !== '/api/command' && !workspaceRequest && !codexRequest && !bridgeRequest && !controlRequest))
+      (method !== 'POST' || (url !== '/api/command' && !workspaceRequest && !codexRequest && !bridgeRequest && !controlRequest && !skillsRequest))
     )
       return fail(res, 404, '地址不存在')
     const provided = h['x-ty-gui']
@@ -385,6 +399,25 @@ export async function startGui({
     }
     if (!/^application\/json(?:;\s*charset=utf-8)?$/i.test(h['content-type'] || '') || h['content-encoding'])
       return fail(res, 415, '仅接受 UTF-8 JSON')
+    if (skillsRequest) {
+      // Do not cache preview bodies in the stream, receipts or session state.
+      const project = h['x-ty-project']
+      if (!project || project!==read().workspace?.id) return fail(res,409,'工作区已变化，请重新打开技能管理')
+      if (!h['content-length'] || Number(h['content-length'])>2048) return fail(res,413,'技能请求过大')
+      const chunks=[]
+      for await (const chunk of req) chunks.push(chunk)
+      if (closing || project!==read().workspace?.id) return fail(res,409,'工作区已变化')
+      let op
+      try {op=JSON.parse(new TextDecoder('utf8',{fatal:true}).decode(Buffer.concat(chunks)))}
+      catch {return fail(res,400,'无效的技能请求')}
+      try {
+        const result=skillRequest(op)
+        if(op.action==='scan')onSkillCatalog(result)
+        return response(res,200,JSON.stringify(result))
+      } catch(error){
+        return fail(res,400,error.code?'无法读取本机技能，请检查目录':error.message)
+      }
+    }
     const length = Number(h['content-length'])
     const large = length > maxBody
     const limit = workspaceRequest || bridgeRequest ? 16384 : controlRequest ? maxBody : large ? maxUpload : maxBody
@@ -432,7 +465,7 @@ export async function startGui({
         if (receipts.size <= target) break
       }
     }
-    const emergency = (line && /^\/(?:stop|approve)(?:\s|$)/.test(line.trim())) || command.codex?.action === 'cancel'
+    const emergency = (line && /^\/(?:stop|approve|pause)(?:\s|$)/.test(line.trim())) || command.codex?.action === 'cancel'
     const full = receipts.size >= receiptLimit
     if (full && !emergency) return fail(res, 429, '任务回执已满。请先结束当前任务、导出对话，再开启新会话。')
     // No await from revision check through receipt insertion. A model can run

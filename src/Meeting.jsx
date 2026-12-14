@@ -2,7 +2,7 @@
 import React, { useState, useRef } from 'react'
 import { Send, Square, Check, MessagesSquare, Download } from 'lucide-react'
 import { executionGraph, roleName } from '../workflow.mjs'
-import { post, downloadMarkdown } from './client'
+import { post, downloadMarkdown, submitKey } from './client'
 
 const names = { all: '全体成员', build: '执行者', review: '审查员', extra: '探索者', final: '纪要员' }
 const titles = ['议程', '提案', '互评', '回应', '纪要']
@@ -22,7 +22,7 @@ export function MeetingComposer({ turn, toast }) {
   const allowed = targets.includes(to)
   const body = text.slice(mention?.[0].length || 0).trim()
   async function speak() {
-    if (pending || !allowed || !body || count >= 8) return
+    if (turn.reconnecting || pending || !allowed || !body || count >= 8) return
     const last = retry.current
     const data =
       last && last.target === to && last.text === body
@@ -51,12 +51,7 @@ export function MeetingComposer({ turn, toast }) {
         maxLength={1000}
         disabled={pending || count >= 8}
         onChange={(e) => setText(e.target.value)}
-        onKeyDown={(e) => {
-          if ((e.ctrlKey || e.metaKey) && e.key === 'Enter' && !e.nativeEvent.isComposing) {
-            e.preventDefault()
-            speak()
-          }
-        }}
+        onKeyDown={(e) => submitKey(e, speak)}
         placeholder={
           count >= 8
             ? '本场发言已达上限'

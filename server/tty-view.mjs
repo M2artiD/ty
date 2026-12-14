@@ -2,7 +2,7 @@
 // Render a scrollback-friendly, non-interactive view. No cursor movement,
 // screen clearing, terminal queries, or escape sequences from user data.
 import { stripVTControlCharacters } from 'node:util'
-import { autoSkillRoles, executionGraph, graph, modes, roleName } from '../workflow.mjs'
+import { autoSkillRoles, executionGraph, graph, modeNames, roleName } from '../workflow.mjs'
 
 const logo = ['  ▄▄         ', '▀▀██▀▀ ██  ██', '  ██   ██  ██', '  ▀██▄ ▀█████', '       ▄▄▄▄█▀']
 const gradient = ['216;201;255', '194;169;255', '172;144;255', '149;124;255', '125;102;245']
@@ -55,11 +55,12 @@ function painter(enabled) {
       : value
 }
 const label = (mode, brief) =>
-  mode === 'meeting' ? (brief ? '轻量会议' : '完整会议') : modes[mode] || '会话'
+  mode === 'meeting' ? (brief ? '轻量会议' : '完整会议') : modeNames[mode] || '会话'
 
 export function renderWelcome({
   cwd,
   mode = 'single',
+  advanced,
   extra = false,
   brief = false,
   strictH1 = false,
@@ -75,12 +76,12 @@ export function renderWelcome({
   version = '',
 } = {}) {
   const paint = painter(color)
-  const stages = executionGraph(mode, extra, brief)
-  const ids = graph(mode, extra, brief).flat()
-  const picks = autoSkillRoles(mode, extra, brief, config, skills, autoSkills).length
-  const calls = stages.flat().length + picks
+  const ids = advanced ? advanced.participants.map((p) => p.role) : graph(mode, extra, brief).flat()
+  const picks = advanced?.picks ?? autoSkillRoles(mode, extra, brief, config, skills, autoSkills).length
+  const calls = advanced?.calls ?? (executionGraph(mode, extra, brief).flat().length + picks)
+  const count = (advanced ? '最多 ' : '') + calls + ' 次成员调用'
   const canWrite = write && !demo && mode !== 'parallel'
-  const approval = review && (mode === 'swarm' || (mode === 'meeting' && !brief))
+  const approval = review && (advanced || mode === 'swarm' || (mode === 'meeting' && !brief))
   const max = columns(width)
   const inset = max >= 35 ? '  ' : ''
   const room = max - inset.length
@@ -125,14 +126,14 @@ export function renderWelcome({
   head(paint(fit(identity, main), 'title', true) + (both ? '    ' + paint(run, tone, true) : ''))
   if (!both) flow([[run, tone]])
   head(paint(fit('项目  ', main), 'dim') + fit(project, main - 6, true))
-  const footprint = label(mode, brief) + '  ·  ' + calls + ' 次成员调用'
+  const footprint = label(mode, brief) + '  ·  ' + count
   const permission = canWrite ? '写入待确认' : '只读'
   if (length(footprint) + length(permission) + 4 <= main) {
     head(paint(footprint, 'accent', true) + '    ' + paint(permission, canWrite ? 'amber' : 'mint'))
   } else
     flow([
       [label(mode, brief), 'accent'],
-      [calls + ' 次成员调用', 'accent'],
+      [count, 'accent'],
       [permission, canWrite ? 'amber' : 'mint'],
     ])
   const network = demo ? '不调用模型' : strictH1 ? 'HTTP/1.1 经本机代理' : '原生网络模式'
@@ -152,6 +153,7 @@ export function renderWelcome({
     return role + ' @' + tag + (model ? ' / ' + model : '')
   })
   flow(members.map((m) => [m, 'title']))
+  if (mode === 'teamwork') flow([['目标和阶段产出会明文保存在本机', 'amber']])
   const assigned = new Set([...skills, ...ids.flatMap((id) => config[id]?.skills || [])]).size
   if (assigned || picks)
     flow([
@@ -165,6 +167,10 @@ export function renderWelcome({
     ['/cd 项目', 'accent'],
     ['/shell 终端', 'accent'],
     ['/team 分工', 'accent'],
+    ['/swarm-plus', 'accent'],
+    ['/boost', 'accent'],
+    ['/run-workflow', 'accent'],
+    ['/teamwork', 'accent'],
     ['/skills 技能', 'accent'],
     ['/usage 用量', 'accent'],
     ['Ctrl+C 中断', 'dim'],

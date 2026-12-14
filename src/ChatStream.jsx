@@ -8,7 +8,6 @@ import {
   Database,
   PieChart,
   PanelRight,
-  Image,
   Send,
   ChevronDown,
   BookOpen,
@@ -18,9 +17,11 @@ import {
 } from 'lucide-react'
 import { roleName, roleId, executionGraph, graph, modes } from '../workflow.mjs'
 import { summarizeUsage } from '../usage.mjs'
-import { partialAnswer, transcriptAnswer } from './client'
+import { answerCopyLabel, partialAnswer, transcriptAnswer } from './client'
 import { Faces, UserPicture } from './Appearance'
 import { AttachButton, SentFiles } from './Attachments'
+import { advancedReply, AdvancedTrace } from './Advanced'
+import { Layers } from 'lucide-react'
 
 const labels = {
   codex: 'Codex (CLI)',
@@ -38,7 +39,7 @@ const labels = {
   glm: '智谱 GLM',
   openrouter: 'OpenRouter',
 }
-const statuses = { done: '已完成', failed: '失败', stopped: '已中断', running: '正在执行', queued: '等待中' }
+const statuses = { done: '已完成', failed: '失败', stopped: '已中断', unconfirmed: '回执未确认', running: '正在执行', queued: '等待中' }
 const formatter = new Intl.DateTimeFormat('zh-CN', {
   hourCycle: 'h23',
   hour: '2-digit',
@@ -98,8 +99,8 @@ export function Portrait({ n, role, active = false, interactive = false, preview
   )
 }
 function Stamp({ n, t, id, at }) {
-  const role = named(t, id)
-  const seq = executionGraph(t.mode, !!t.nodes.extra, t.brief)
+  const role = n.label || named(t, id)
+  const seq = t.flow ? [] : executionGraph(t.mode, !!t.nodes.extra, t.brief)
   const phase = seq.findIndex((stage) => stage.includes(id))
   const stats = summarizeUsage([n])
   const emblem = { ice: '❖', amber: '✳', violet: '✦', mint: '❈' }[tone(n)]
@@ -115,6 +116,7 @@ function Stamp({ n, t, id, at }) {
       {t.mode !== 'single' && (
         <span className="phaseTag">
           {phase >= 0 && seq.length > 1 ? '↳ 第 ' + (phase + 1) + '/' + seq.length + ' 段 · ' : ''}
+          {n.phase ? '第 '+n.phase+' 批 · ':''}
           {role}
         </span>
       )}
@@ -125,6 +127,9 @@ function Stamp({ n, t, id, at }) {
           {t.demo ? '离线预览 · 未加载' : n.skillChoice}
         </span>
       )}
+      {n.verdict && <span className="avVerdict" data-verdict={n.verdict}>
+        {{pass:'通过',revise:'需修订',blocked:'阻断'}[n.verdict]}</span>}
+      {n.reused && <span className="tySkillStamp">已复用</span>}
       {n.autoSkill && (
         <span className="tySkillStamp" data-auto-skill={n.autoSkill} title={'自动加载 · ' + n.autoSkill}>
           <BookOpen />
@@ -206,18 +211,29 @@ function ActionBlock({ items, n }) {
 
 function EventRow({ id, n, t, copy, actions, showAnswer, at }) {
   const [fold, setFold] = useState(false)
+  const incomplete = partialAnswer(n)
+  const answeredAt = time(n.ended || actions.at(-1)?.at || n.started)
   return (
     <article className={'streamEvent ' + tone(n)} data-owner={id}>
-      <Portrait n={n} role={id} active={n.state === 'running'} interactive />
+      <Portrait n={n} role={n.role || id} active={n.state === 'running'} interactive />
       <div className="eventBody">
         <div className="eventHeading">
           <Stamp {...{ id, n, t, at }} />
           {showAnswer && n.text && (
             <div className="rowTools">
-              <button title={partialAnswer(n) ? '复制未完成片段' : '复制回答'} onClick={() => copy(transcriptAnswer(n))}>
+              <button
+                title={answerCopyLabel(n)}
+                aria-label={answerCopyLabel(n)}
+                onClick={() => copy(transcriptAnswer(n))}
+              >
                 <Copy />
+                <span>{incomplete ? answerCopyLabel(n) : '复制'}</span>
               </button>
-              <button title={fold ? '展开回答' : '收起回答'} onClick={() => setFold(!fold)}>
+              <button
+                title={fold ? '展开回答' : '收起回答'}
+                aria-expanded={!fold}
+                onClick={() => setFold(!fold)}
+              >
                 <ChevronDown className={fold ? '' : 'up'} />
               </button>
             </div>
@@ -228,14 +244,19 @@ function EventRow({ id, n, t, copy, actions, showAnswer, at }) {
         ) : null}
         {showAnswer && !fold && n.text && (
           <div className="bubble">
+            {incomplete && n.state !== 'running' && (
+              <small className="fragmentNotice">
+                {n.state === 'done' && !n.error ? '仅显示截取的片段' : '未完成片段，不是最终回答'}
+              </small>
+            )}
             <div className="markdown">
-              {n.text.length > 24000 || n.text.split('\n', 601).length > 600 ? (
+              {advancedReply(t,id,n) || (n.text.length > 24000 || n.text.split('\n', 601).length > 600 ? (
                 <pre>{n.text}</pre>
               ) : (
                 <Markdown components={mdParts}>{n.text}</Markdown>
-              )}
+              ))}
             </div>
-            <time>{time(n.ended || actions.at(-1)?.at || n.started)}</time>
+            {answeredAt !== time(at) && <time>{answeredAt}</time>}
           </div>
         )}
         {showAnswer && n.error && (
@@ -289,7 +310,7 @@ export function eventRows(t) {
   )
 }
 
-export function ChatStream({ s, copy, send, disabled, Approval, approvalTurn, openTurn, openHandoff }) {
+export function ChatStream({ s, copy, send, disabled, Approval, approvalTurn, openTurn, openHandoff,openAdvanced }) {
   const box = useRef()
   const pin = useRef(true)
   const [scrolled, setScrolled] = useState(false)
@@ -300,75 +321,93 @@ export function ChatStream({ s, copy, send, disabled, Approval, approvalTurn, op
   useEffect(() => {
     if (pin.current) box.current.scrollTop = box.current.scrollHeight
   }, [s])
+  useEffect(() => {
+    // A narrower window or a taller composer can reflow the transcript
+    // without a scroll event. Only follow the tail for a pinned reader.
+    const el = box.current
+    const observer = new ResizeObserver(() => {
+      if (pin.current) el.scrollTop = el.scrollHeight
+      else if (el.scrollHeight - el.scrollTop - el.clientHeight < 80) {
+        pin.current = true
+        setScrolled(false)
+      }
+    })
+    observer.observe(el)
+    return () => observer.disconnect()
+  }, [])
   return (
-    <div
-      className="stream"
-      ref={box}
-      onScroll={(e) => {
-        const el = e.currentTarget
-        pin.current = el.scrollHeight - el.scrollTop - el.clientHeight < 80
-        setScrolled(!pin.current)
-      }}
-    >
-      {s.turnCount > s.turns.length && <div className="hint">显示最近 {s.turns.length} 轮对话</div>}
-      {s.turns.map((t) => (
-        <section key={t.id} id={'turn-' + t.id} className="turn">
-          <div className="myMessage">
-            <div className="user">
-              {t.demo && <small>离线试运行</small>}
-              {t.prompt}
-              {!!t.sources?.length && (
-                <small className="tySources">引用 · {t.sources.map((ref) => ref.label).join('、')}</small>
-              )}
-              {t.handoffId && <small className="tySources">已保存蜂群交接 · {t.handoffId.slice(0, 8)}</small>}
-              <SentFiles items={t.attachments} />
-              <time>{time(t.started)}</time>
-            </div>
-            <UserPicture />
-          </div>
-          {eventRows(t).map((row, i) =>
-            row.note ? (
-              <div key={'note-' + i} className="note">
-                @{row.note.target} · {row.note.text}
-                <SentFiles items={row.note.attachments} />
+    <>
+      <div
+        className="stream"
+        ref={box}
+        onScroll={(e) => {
+          const el = e.currentTarget
+          pin.current = el.scrollHeight - el.scrollTop - el.clientHeight < 80
+          setScrolled(!pin.current)
+        }}
+      >
+        {s.turnCount > s.turns.length && <div className="hint">显示最近 {s.turns.length} 轮对话</div>}
+        {s.turns.map((t) => (
+          <section key={t.id} id={'turn-' + t.id} className="turn">
+            <div className="myMessage">
+              <div className="user">
+                {t.demo && <small>离线试运行</small>}
+                {t.prompt}
+                {!!t.sources?.length && (
+                  <small className="tySources">引用 · {t.sources.map((ref) => ref.label).join('、')}</small>
+                )}
+                {t.handoffId && <small className="tySources">已保存蜂群交接 · {t.handoffId.slice(0, 8)}</small>}
+                <SentFiles items={t.attachments} />
+                <time>{time(t.started)}</time>
               </div>
-            ) : (
-              <EventRow key={row.id + '-' + i} {...row} t={t} copy={copy} />
-            ),
-          )}
-          {t === approvalTurn && t.gate && !['done', 'stopped', 'failed'].includes(t.state) && (
-            <Approval key={t.gate} turn={t} {...{ send, disabled }} />
-          )}
-          {t.error && <div className="error">{t.error}</div>}
-          {s.bridge && ['done', 'stopped', 'failed'].includes(t.state) && (
-            <div className="tyTurnHandoff">
-              <button
-                className="saveTrace"
-                disabled={disabled || s.busy || s.write}
-                title={t.handoffId ? '查看已保存的交接单' : '把本轮任务、可见产出和操作摘要保存在本机'}
-                onClick={() => openTurn(t)}
-              >
-                <ArrowLeftRight />
-                {t.handoffId ? '查看交接单' : '保存本轮交接'}
-              </button>
-              {last?.id === t.id && <button onClick={openHandoff}>接续其他对话</button>}
+              <UserPicture />
             </div>
-          )}
-        </section>
-      ))}
+            {eventRows(t).map((row, i) =>
+              row.note ? (
+                <div key={'note-' + i} className="note">
+                  @{row.note.target} · {row.note.text}
+                  <SentFiles items={row.note.attachments} />
+                </div>
+              ) : (
+                <EventRow key={row.id + '-' + i} {...row} t={t} copy={copy} />
+              ),
+            )}
+            {t.flow && <AdvancedTrace {...{turn:t,s,send,disabled,openAdvanced}}/>}
+            {t === approvalTurn && t.gate && !['done', 'stopped', 'failed'].includes(t.state) && (
+              <Approval key={t.gate} turn={t} {...{ send, disabled }} />
+            )}
+            {t.error && <div className="error">{t.error}</div>}
+            {s.bridge && ['done', 'stopped', 'failed'].includes(t.state) && (
+              <div className="tyTurnHandoff">
+                <button
+                  className="saveTrace"
+                  disabled={disabled || s.busy || s.write}
+                  title={t.handoffId ? '查看已保存的交接单' : '把本轮任务、可见产出和操作摘要保存在本机'}
+                  onClick={() => openTurn(t)}
+                >
+                  <ArrowLeftRight />
+                  {t.handoffId ? '查看交接单' : '保存本轮交接'}
+                </button>
+                {last?.id === t.id && <button onClick={openHandoff}>接续其他对话</button>}
+              </div>
+            )}
+          </section>
+        ))}
+      </div>
       {scrolled && (
         <button
           className="latest"
           onClick={() => {
             pin.current = true
             box.current.scrollTop = box.current.scrollHeight
+            setScrolled(false)
           }}
         >
           <ArrowDown />
           最新消息
         </button>
       )}
-    </div>
+    </>
   )
 }
 
@@ -390,9 +429,9 @@ export function ComposeTray({
   toggleCommands,
   togglePanel,
   panel,
-  themePick,
   mentionId,
   temporaryMode,
+  advancedMode, openAdvanced,
 }) {
   const team = graph(s.mode, s.extra, s.brief).flat()
   const active = team[0]
@@ -429,11 +468,11 @@ export function ComposeTray({
           <button
             className="chooseAgent"
             disabled={locked}
-            title={temporaryMode ? '查看临时分工' : '切换成员与模型'}
-            onClick={() => temporaryMode ? open('scope') :
+            title={advancedMode ? '选择高级执行模式' : temporaryMode ? '查看临时分工' : '切换成员与模型'}
+            onClick={() => advancedMode ? openAdvanced() : temporaryMode ? open('scope') :
               (s.mode === 'single' && !mentionId ? open('role:' + active) : togglePanel())}
           >
-            {s.mode === 'single' || mentionId
+            {advancedMode ? '高级执行' : s.mode === 'single' || mentionId
               ? display({ provider: selected }) +
                 ' · ' +
                 (mentionId ? info?.model || '默认' : s.config[active].model || info?.model || '默认')
@@ -454,6 +493,9 @@ export function ComposeTray({
         )}
         <button className="trayIcon" title="控制面板" aria-pressed={panel} onClick={togglePanel}>
           <PanelRight />
+        </button>
+        <button className="trayIcon desktopAction" disabled={locked} title="高级执行模式" onClick={()=>openAdvanced()}>
+          <Layers/>
         </button>
         <button
           className="trayIcon desktopAction"
@@ -512,20 +554,22 @@ export function ComposeTray({
         </span>
       </div>
       <div className="trayEnd">
-        <button className="imageButton" title="外观与背景" onClick={themePick}>
-          <Image />
-        </button>
-        <button
-          className="interrupt"
-          data-testid={terminalGate ? 'terminal-cancel' : undefined}
-          aria-describedby={terminalGate ? 'terminal-gate' : undefined}
-          disabled={!s.busy || disabled || s.stopping}
-          onClick={() => send('/stop')}
-        >
-          {s.stopping ? '等待停止确认' : terminalGate ? '取消本轮' : '中断'}
-        </button>
+        {s.busy && (
+          <button
+            className="interrupt"
+            data-testid={terminalGate ? 'terminal-cancel' : undefined}
+            aria-describedby={terminalGate ? 'terminal-gate' : undefined}
+            disabled={disabled || s.stopping}
+            onClick={() => send('/stop')}
+          >
+            {s.stopping ? '等待停止确认' : terminalGate ? '取消本轮' : '中断'}
+          </button>
+        )}
+        {/* Keep the disabled submit target in place: a second click must not cancel this run. */}
+        {!s.busy && <kbd className="sendShortcut" aria-hidden="true">Ctrl + Enter</kbd>}
         <button
           className="orangeSend"
+          title={meeting ? '发言 · Ctrl + Enter' : '提交 · Ctrl + Enter'}
           disabled={
             disabled ||
             (!value.trim() && !files.items.length) ||

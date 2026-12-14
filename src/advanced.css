@@ -1,0 +1,576 @@
+.tyAdvanced {
+  width: min(920px, 95vw);
+  height: min(770px, 92dvh);
+  max-height: 94dvh;
+  background: #171926;
+  color: #f3f3ff;
+  border: 1px solid #414358;
+  padding: 0;
+  overflow: hidden;
+}
+.tyAdvanced[open] {
+  display: flex;
+  flex-direction: column;
+}
+.tyAdvanced > header,
+.tyAdvanced > footer,
+.tyAdvanced h3,
+.avTools,
+.avChips,
+.avTrace > div:not(.avMessage),
+.avTrace b,
+.avTrace button,
+.tyAdvanced button,
+.app .avEntry,
+.avPicked {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+}
+.tyAdvanced > header {
+  padding: 17px 22px 10px;
+}
+.tyAdvanced h2 {
+  font-size: 18px;
+  margin: 0 auto 0 0;
+}
+.tyAdvanced .avEnvironment {
+  padding: 3px 9px;
+  border-radius: 7px;
+  background: #ffd69112;
+  color: #ffda9c;
+  font-size: 12px;
+}
+.tyAdvanced .avEnvironment[data-demo='true'] {
+  color: #c2c8e2;
+  background: #ffffff0b;
+}
+.tyAdvanced button {
+  min-height: 40px;
+}
+.tyAdvanced button,
+.avTrace button {
+  justify-content: center;
+  padding: 7px 11px;
+  font-size: 13px;
+  background: #ffffff09;
+  color: #e5e6f7;
+  border: 1px solid #bac1fa24;
+  border-radius: 9px;
+}
+.tyAdvanced button:hover:not(:disabled),
+.avTrace button:hover:not(:disabled),
+.app .avEntry:hover {
+  background: #b5a7ff29;
+}
+.tyAdvanced .lucide,
+.app .avEntry .lucide,
+.avTrace .lucide,
+.avPicked .lucide {
+  width: 16px;
+  height: 16px;
+  flex: none;
+}
+.tyAdvanced nav {
+  padding: 8px 22px 16px;
+  display: grid;
+  grid-template-columns: repeat(4, minmax(0, 1fr));
+  gap: 8px;
+}
+.tyAdvanced nav button {
+  justify-content: flex-start;
+  text-align: left;
+  padding: 11px 14px;
+  gap: 11px;
+}
+.tyAdvanced nav .lucide {
+  width: 21px;
+  height: 21px;
+  color: #c3c5dc;
+}
+.tyAdvanced nav small {
+  display: block;
+  font-size: 11px;
+  color: #aeb5d1;
+}
+.tyAdvanced nav button[aria-pressed='true'] .lucide {
+  color: #cbbdff;
+}
+.tyAdvanced button[aria-pressed='true']:not(:disabled) {
+  background: #38325c;
+  border-color: #9c8af2;
+  color: #fff;
+}
+.tyAdvanced .avBody {
+  min-height: 0;
+  flex: 1;
+  overflow-y: auto;
+  overscroll-behavior: contain;
+  display: grid;
+  grid-template-columns: minmax(0, 1.7fr) minmax(0, 1fr);
+  border-top: 1px solid var(--line);
+}
+.avBody > section {
+  padding: 18px 22px;
+  min-width: 0;
+}
+.avReview {
+  border-left: 1px solid var(--line);
+  background: #111420;
+}
+.avReview h3 {
+  scroll-margin-top: 16px;
+}
+.avAssignment {
+  display: flex;
+  justify-content: space-between;
+  align-items: baseline;
+  flex-wrap: wrap;
+  gap: 0 8px;}
+.tyAdvanced h3 {
+  font-size: 15px;
+  margin: 0;
+  color: #f4f2ff;
+}
+.tyAdvanced h4 {
+  margin: 16px 0 6px;
+  font-size: 13px;
+}
+.tyAdvanced p {
+  margin: 8px 0 12px;
+  line-height: 1.6;
+  font-size: 13px;
+  color: #bac1db;
+}
+.tyAdvanced small,
+.avTrace small {
+  color: #aeb6d3;
+  font-size: 12px;
+  font-weight: 400;
+  overflow-wrap: anywhere;
+}
+.tyAdvanced label {
+  font-size: 13px;
+  color: #d5daf5;
+  margin: 9px 0;
+}
+.tyAdvanced label > small {
+  display: block;
+  margin-top: 2px;
+}
+.tyAdvanced input:not([type='file'], [type='checkbox']),
+.tyAdvanced select,
+.tyAdvanced textarea {
+  width: 100%;
+  border-radius: 8px;
+  padding: 8px 10px;
+  margin: 5px 0 0;
+  color: #eef0ff;
+  background: #0f111c;
+  min-height: 40px;
+  border: 1px solid #b1b9f438;
+  font: inherit;
+  min-width: 0;
+  display: block;
+  line-height: 1.5;
+}
+.tyAdvanced textarea {
+  resize: vertical;
+  max-height: 42dvh;
+}
+.tyAdvanced textarea.avSource {
+  min-height: 230px;
+  font:
+    12px/1.65 Consolas,
+    monospace;
+  margin: 8px 0;
+}
+.tyAdvanced :focus-visible,
+.app .avEntry:focus-visible {
+  outline: 2px solid #b5abff;
+  outline-offset: 2px;
+}
+.avFields {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  column-gap: 12px;
+}
+.avFields label {
+  margin: 5px 0;
+}
+.avChips,
+.avTools {
+  gap: 5px;
+  flex-wrap: wrap;
+  margin: 7px 0 10px;
+}
+.avChips button,
+.avTools button {
+  padding: 5px 9px;
+  font-size: 12px;
+  overflow-wrap: anywhere;
+  max-width: 100%;
+  white-space: normal;
+}
+.avChips .avRemove {
+  color: #ffb6ae;
+  margin-left: auto;
+}
+.avStages {
+  max-height: 265px;
+  overflow-y: auto;
+  padding-right: 4px;
+}
+.avStages > div {
+  display: flex;
+  gap: 8px;
+  align-items: baseline;
+  margin: 7px 0;
+}
+.avStages > div > small {
+  border-radius: 100%;
+  background: #272d43;
+  width: 22px;
+  line-height: 22px;
+  text-align: center;
+  flex: none;
+}
+.avStages > div span {
+  flex: 1;
+  min-width: 0;
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+}
+.avStages b {
+  color: #c8c3fa;
+  font-size: 12px;
+  font-weight: 500;
+  border-radius: 6px;
+  background: #292841;
+  padding: 4px 8px;
+  overflow-wrap: anywhere;
+}
+.avCost {
+  padding: 12px;
+  margin: 14px 0;
+  border-radius: 10px;
+  background: #ffffff09;
+  color: #e2e3fa;
+  font-size: 13px;
+}
+.avCost b {
+  float: right;
+  font-size: 16px;
+}
+.avCost small {
+  display: block;
+  margin-top: 5px;
+  color: #bac1db;
+}
+.tyAdvanced label.avConsent {
+  display: flex;
+  align-items: flex-start;
+  gap: 9px;
+  color: #d5daf5;
+  font-size: 12px;
+}
+.tyAdvanced .avConsent input {
+  width: 17px;
+  height: 17px;
+  margin: 2px 0;
+  flex: none;
+  accent-color: #ae91f9;
+}
+.tyAdvanced label.avStorage {
+  padding: 11px;
+  background: #ffffff06;
+  border: 1px solid #ffffff1f;
+  border-radius: 9px;
+  line-height: 1.65;
+  cursor: pointer;
+}
+.tyAdvanced .avStorage:focus-within {
+  border-color: #ac99f7;
+  background: #a388ff17;
+}
+.avRuns {
+  max-height: 218px;
+  overflow: auto;
+}
+.avRuns button {
+  margin: 5px 0;
+  width: 100%;
+  text-align: left;
+  justify-content: space-between;
+}
+.avRuns small {
+  display: block;
+}
+.avRecord {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) auto;
+  gap: 5px;
+}
+.avRecord button {
+  font-size: 12px;
+  padding: 7px;
+  white-space: normal;
+  overflow-wrap: anywhere;
+}
+.avRecord small {
+  font-size: 11px;
+}
+.avReport {
+  margin-top: 7px;
+  background: #101422;
+  border: 1px solid #b9b5eb35;
+  border-radius: 10px;
+  padding: 10px;
+}
+.tyAdvanced .avReport pre {
+  font-size: 12px;
+  max-height: 175px;
+  margin: 6px 0;
+}
+.avResume {
+  padding: 9px;
+  margin-top: 10px;
+  background: #212b46;
+  border-radius: 10px;
+}
+.avResume button {
+  margin-top: 6px;
+}
+.tyAdvanced > footer {
+  border-top: 1px solid var(--line);
+  padding: 13px 22px;
+  justify-content: space-between;
+  font-size: 13px;
+}
+.avEstimate {
+  flex: 1;
+  display: flex;
+  flex-direction: column;
+}
+.avEstimate b {
+  font-variant-numeric: tabular-nums;
+}
+.tyAdvanced .avReviewLink {
+  color: #d7ceff;
+  gap: 4px;
+}
+.tyAdvanced [role='alert'] {
+  color: #ffb5a4;
+  overflow-wrap: anywhere;
+  font-size: 13px;
+}
+.tyAdvanced .avPrimary {
+  background: #7058c5;
+  color: white;
+  font-weight: 600;
+  padding: 9px 16px;
+  flex: none;
+}
+.tyAdvanced .avPrimary:disabled {
+  background: #343348;
+  color: #b6b5ca;
+  opacity: 1;
+}
+.tyAdvanced .avPrimary:hover:not(:disabled) {
+  background: #7660c5;
+}
+@media (max-height: 460px) {
+  .tyAdvanced[open] > header,
+  .tyAdvanced[open] > footer {
+    padding-block: 5px;
+  }
+  .tyAdvanced[open] nav {
+    padding-block: 0 6px;
+  }
+  .tyAdvanced[open] nav button {
+    padding-block: 5px;
+  }
+  .tyAdvanced[open] nav small {
+    display: none;
+  }
+}
+.app .avEntry {
+  width: 100%;
+  margin: 10px 0 0;
+  padding: 8px 11px;
+  color: #ebe7ff;
+  background: #9580ef1c;
+  border: 1px solid #ab98fb42;
+  font-size: 13px;
+  justify-content: flex-start;
+}
+.app .avEntry small {
+  margin-left: auto;
+  color: #cac1ff;
+  font-size: 12px;
+}
+.avPicked {
+  justify-content: space-between;
+  padding: 7px 10px;
+  margin-bottom: 6px;
+  background: #221e3af5;
+  border: 1px solid #9b84e16b;
+  border-radius: 11px;
+  color: #e8e4ff;
+  font-size: 13px;
+  flex-wrap: wrap;
+}
+.avPicked button {
+  padding: 5px 8px;
+  color: #e7ddff;
+  background: #a78cfa20;
+}
+.avPicked small {
+  flex: 1;
+  color: #c0c1de;
+  min-width: 120px;
+  overflow-wrap: anywhere;
+}
+.avTrace {
+  border: 1px solid #b0acfc4d;
+  background: #141a30ed;
+  padding: 12px 16px;
+  margin: 14px 0;
+  border-radius: 13px;
+  font-size: 13px;
+  overflow-wrap: anywhere;
+}
+.avTrace > div {
+  justify-content: space-between;
+  flex-wrap: wrap;
+}
+.avTrace > div > span {
+  color: #bfb2ff;
+}
+.avTrace code {
+  color: #c2c9e1;
+  user-select: all;
+}
+.avTrace p {
+  margin: 4px 0;
+}
+.avTrace button {
+  margin: 8px 0;
+}
+.avTrace details {
+  margin-top: 9px;
+}
+.avTrace .avMessage {
+  padding: 8px 12px;
+  border-top: 1px solid #ffffff14;
+}
+.avReply p,
+.avReply li {
+  white-space: pre-wrap;
+  overflow-wrap: anywhere;
+}
+.avReply small,
+.avReply summary {
+  color: #cbcde7;
+  font-size: 12px;
+}
+.avReply summary {
+  margin-top: 7px;
+  cursor: pointer;
+}
+.avReply pre {
+  max-height: 240px;
+  overflow: auto;
+}
+.avMessage p {
+  white-space: pre-wrap;
+  color: #cfd3e5;
+}
+.avTrace [data-verdict],
+.stamp .avVerdict {
+  color: #ffce9f;
+}
+.avTrace [data-verdict='pass'],
+.stamp [data-verdict='pass'] {
+  color: #7ae8be;
+}
+@media (max-width: 700px) {
+  .tyAdvanced .avBody {
+    display: block;
+  }
+  .tyAdvanced > header,
+  .tyAdvanced > footer,
+  .tyAdvanced nav,
+  .avBody > section {
+    padding: 12px;
+  }
+  .tyAdvanced nav {
+    gap: 4px;
+    padding-top: 0;
+  }
+  .tyAdvanced nav button {
+    justify-content: center;
+    padding: 8px 2px;
+    font-size: 12px;
+    text-align: center;
+  }
+  .tyAdvanced nav .lucide {
+    display: none;
+  }
+  .tyAdvanced nav small {
+    font-size: 10px;
+  }
+  .avReview {
+    border-top: 1px solid var(--line);
+    border-left: 0;
+  }
+  .tyAdvanced > footer {
+    flex-wrap: wrap;
+    padding-top: 9px;
+    padding-bottom: 10px;
+    gap: 7px;
+  }
+  .tyAdvanced footer > [role='alert'] {
+    flex: 1;
+    min-width: 120px;
+  }
+  .avEstimate {
+    flex-basis: 100%;
+    flex-direction: row;
+    align-items: baseline;
+    justify-content: space-between;
+    flex-wrap: wrap;
+    gap: 0 6px;
+  }
+  .tyAdvanced .avReviewLink,
+  .tyAdvanced .avPrimary {
+    min-height: 42px;
+    padding: 7px 5px;
+  }
+  .tyAdvanced .avReviewLink,
+  .tyAdvanced .avReviewLink + .avPrimary {
+    flex: 1;
+  }
+  .tyAdvanced .avGraph > .avTools {
+    display: grid;
+    grid-template-columns: minmax(68px, 1.2fr) repeat(3, minmax(0, 1fr));
+  }
+  .tyAdvanced .avTools button {
+    padding: 6px 2px;
+    gap: 4px;
+  }
+  .app .avEntry small {
+    font-size: 11px;
+  }
+  .avPicked {
+    gap: 4px;
+  }
+  .avPicked button {
+    font-size: 12px;
+  }
+  .avPicked small {
+    order: 3;
+    flex-basis: 100%;
+  }
+}

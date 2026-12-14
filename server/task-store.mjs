@@ -5,7 +5,7 @@ import { createHash, randomUUID } from 'node:crypto'
 import { closeSync, lstatSync, mkdirSync, openSync, realpathSync } from 'node:fs'
 import { homedir } from 'node:os'
 import { dirname, isAbsolute, join, relative, resolve, sep } from 'node:path'
-import { modes } from '../workflow.mjs'
+import { modeNames as modes } from '../workflow.mjs'
 
 const windows = process.platform === 'win32'
 const idFormat = /^[0-9a-f]{8}-[0-9a-f]{4}-[1-8][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i
@@ -13,7 +13,7 @@ const validId = (id) => typeof id === 'string' && idFormat.test(id)
 const hash = (path) => createHash('sha256').update(windows ? path.toLowerCase() : path).digest('hex')
 const stat = (path) => lstatSync(path, { bigint: true, throwIfNoEntry: false })
 const unavailable = '任务记录不可用，请检查本机存储目录、权限和 Node.js 的 SQLite 支持'
-const finished = new Set(['done', 'failed', 'stopped'])
+const finished = new Set(['done', 'failed', 'stopped', 'paused'])
 const checkStates = new Set(['passed', 'failed', 'unverified'])
 const reviewStates = new Set(['reviewed', 'skipped', 'unconfirmed'])
 const verdicts = new Set(['no_issue_seen', 'needs_changes', 'inconclusive'])
@@ -127,7 +127,7 @@ CREATE TABLE IF NOT EXISTS task_execution (
 ) STRICT;`
 
 // Probe only for existence. An inaccessible or recycled PID blocks release.
-function exited(pid) {
+export function exited(pid) {
   if (!Number.isSafeInteger(pid) || pid <= 0 || pid === process.pid) return false
   try {
     process.kill(pid, 0)
@@ -148,12 +148,12 @@ function prune(db) {
   // Keep 500 recent historical rows globally. Never evict an active task or
   // an unresolved write lock, even if thousands of newer tasks have finished.
   db.exec(`DELETE FROM tasks WHERE rowid IN (
-    SELECT rowid FROM tasks WHERE state IN ('done','failed','stopped','reviewed','unconfirmed')
+    SELECT rowid FROM tasks WHERE state IN ('done','failed','stopped','reviewed','unconfirmed','paused')
       OR (state='interrupted' AND writable=0)
     ORDER BY updated DESC, rowid DESC LIMIT -1 OFFSET 500)`)
 }
 
-function transaction(cwd, home, create, fn) {
+export function transaction(cwd, home, create, fn) {
   const real = localDirectory(cwd)
   const Sqlite = sqlite()
   const file = storage(real, home, create)
@@ -335,7 +335,7 @@ CREATE TABLE IF NOT EXISTS resume_slots (
   PRIMARY KEY(run,slot)
 ) STRICT;`
 
-function checkOutput(text, total) {
+export function checkOutput(text, total) {
   if (typeof text !== 'string' || text.length > 64000 || !text.trim() ||
       !text.isWellFormed() || text.includes('\0') || (total !== null && metric(total) === null))
     throw new TaskError('断点输出或用量异常，未保存')

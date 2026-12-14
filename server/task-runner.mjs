@@ -5,6 +5,7 @@ import { createHash } from 'node:crypto'
 import { isDeepStrictEqual } from 'node:util'
 import { captureScope, verifyWithRepair } from './acceptance.mjs'
 import { execute } from './engine.mjs'
+import { executeAdvanced } from './advanced-run.mjs'
 import { createTaskStore } from './task-store.mjs'
 import { verifyTask } from './verification.mjs'
 
@@ -72,10 +73,14 @@ export async function executeTask(request, {
     warnings.add(message)
     warn?.(message)
   }
+  // The parent is read-only for isolated writers. Each child checkout owns a
+  // different task ID and remains reserved until its own manual review.
+  const isolatedStop = request.workerTrees &&
+    '成员停止未确认，各隔离工作树仍保留写锁。请分别在各工作树运行 ty tasks，核对本机进程和文件改动后，再用对应子任务编号执行 ty tasks review 完整编号 --confirm。'
   function onMemberCleanupUnconfirmed() {
     memberCleanupUnconfirmed = true
     cleanupUnconfirmed = true
-    notice(write ? '成员停止未确认，写锁仍需在原项目核对后手动解除' : '成员停止未确认，请核对本机进程')
+    notice(isolatedStop || (write ? '成员停止未确认，写锁仍需在原项目核对后手动解除' : '成员停止未确认，请核对本机进程'))
   }
   function metrics() {
     const totals = [...attempts].map(id => counters.get(id)).filter(Number.isSafeInteger)
@@ -86,13 +91,19 @@ export async function executeTask(request, {
   }
   try {
     options.signal.throwIfAborted()
+    if (request.workerTrees) {
+      await request.workerTrees.acquire()
+      options.signal.throwIfAborted()
+    }
     const scope = repairRequest ? captureScope(options.cwd) : undefined
     if (repairRequest && !scope)
       throw Error('--repair-once 需要项目中已有可核对的 package.json 和测试命令，未启动任务')
-    accepted?.()
+    if (!request.advanced) accepted?.()
     notice(task.warning)
-    await execute(request, {
+    const run = request.advanced ? executeAdvanced : execute
+    await run(request, {
       ...options,
+      accepted, runId: task.id, taskHome,
       resumeLedger,
       onAttempt(id) {
         attempts.add(id)
@@ -201,14 +212,23 @@ export async function executeTask(request, {
     state = 'done'
     return verification
   } catch (error) {
-    if (recovery && error.name === 'UnconfirmedRun') state = 'unconfirmed'
+    if ((recovery || request.advanced) && error.name === 'UnconfirmedRun') {
+      state = 'unconfirmed'
+      if (write && attempts.has('final')) {
+        cleanupUnconfirmed = true
+        notice('交付写入结果无法确认，检查文件和执行进程后再解除写锁')
+      }
+    }
+    if (error.name === 'TeamPaused') state = 'paused'
     if (!memberCleanupUnconfirmed) throw error
-    const uncertainty = Error(write ? '成员停止未确认；核对本机进程后再解除写锁。' : '成员停止未确认；请核对本机进程。')
+    const uncertainty = Error(isolatedStop || (write ? '成员停止未确认；核对本机进程后再解除写锁。' : '成员停止未确认；请核对本机进程。'))
     uncertainty.name = 'UnconfirmedStop'
     throw uncertainty
   } finally {
+    request.workerTrees?.finish(cleanupUnconfirmed ? 'interrupted' : options.signal.aborted ? 'stopped' : state,notice)
     notice(task.finish({
-      ...metrics(), state: cleanupUnconfirmed ? (write ? 'interrupted' : 'failed') : options.signal.aborted ? 'stopped' : state,
+      ...metrics(), state: cleanupUnconfirmed ? (write ? 'interrupted' : 'failed') :
+        options.signal.aborted ? 'stopped' : write && state==='unconfirmed' ? 'failed' : state,
       verification: localCheck, independentReview: independentCheck?.state, reviewVerdict: independentCheck?.verdict,
     }))
   }

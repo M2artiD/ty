@@ -25,10 +25,11 @@ const roots = [
   ['gemini', '.gemini/config/skills'],
 ]
 const maxBytes = 96 * 1024
+export const maxSkillManifestBytes = 1024 * 1024
 const maxChars = 36000
 const nameKey = (s) => s.normalize('NFC').toLowerCase()
 const pathKey = (s) => (process.platform === 'win32' ? s.toLowerCase() : s)
-const validName = (s) =>
+export const validName = (s) =>
   typeof s === 'string' &&
   /^[\p{L}\p{N}][\p{L}\p{N}\p{M}_.-]{0,95}$/u.test(s) &&
   !s.endsWith('.') &&
@@ -39,7 +40,7 @@ const validName = (s) =>
 // A conservative content screen, not an authority boundary. The engine still
 // enforces role permissions. Never execute shell substitutions or follow links
 // found in Markdown. Do not print matching text in diagnostics.
-function sensitive(text) {
+export function sensitive(text) {
   return [
     /[\x00-\x08\x0b\x0c\x0e-\x1f\x7f-\x9f\u200b\u202a-\u202e\u2066-\u2069]/,
     /-----BEGIN (?:[A-Z0-9 ]+ )?PRIVATE KEY-----/i,
@@ -54,7 +55,7 @@ function sensitive(text) {
   ].some((rule) => rule.test(text))
 }
 
-function trustedRoots(home) {
+export function trustedRoots(home) {
   const base = realpathSync.native(home)
   const directories = new Map()
   for (const [source, suffix] of roots) {
@@ -104,9 +105,9 @@ function discover(home) {
   return result
 }
 
-function readCard(card, metadata) {
+function readCard(card, metadata, limit = maxBytes) {
   const { file, stat } = card
-  if (stat.size > maxBytes) throw Error('单份 SKILL.md 不得超过 96 KiB')
+  if (stat.size > limit) throw Error(limit === maxBytes ? '单份 SKILL.md 不得超过 96 KiB' : '技能清单超过 1 MiB')
   let fd
   try {
     fd = openSync(file, constants.O_RDONLY | (constants.O_NOFOLLOW || 0) | (constants.O_NONBLOCK || 0))
@@ -124,7 +125,7 @@ function readCard(card, metadata) {
         throw Error()
     }
     check()
-    const size = Math.min(Number(stat.size), metadata ? 4096 : maxBytes)
+    const size = Math.min(Number(stat.size), metadata ? 4096 : limit)
     const bytes = Buffer.alloc(size)
     let offset = 0
     while (offset < size) {
@@ -133,7 +134,10 @@ function readCard(card, metadata) {
       offset += read
     }
     check()
-    return new TextDecoder('utf-8', { fatal: true }).decode(bytes, { stream: metadata && stat.size > size })
+    // The decoder strips any UTF-8 BOM. Verify the same bytes we just read,
+    // not the decoded text or a second read from a potentially changed file.
+    const text = new TextDecoder('utf-8', { fatal: true }).decode(bytes, { stream: metadata && stat.size > size })
+    return { text, bytes }
   } finally {
     if (fd !== undefined) closeSync(fd)
   }
@@ -167,7 +171,7 @@ export function listSkills(home = homedir()) {
   }
   for (const entry of entries.values()) {
     try {
-      const description = descriptionOf(readCard(entry, true))
+      const description = descriptionOf(readCard(entry, true).text)
       result.push({ name: entry.name, source: entry.source, description })
     } catch {
       // Skip entries that cannot be read safely. Explicit use will fail closed.
@@ -177,6 +181,10 @@ export function listSkills(home = homedir()) {
 }
 
 export function loadSkills(names, home = homedir()) {
+  return readSelections(names, home).map(({ name, source, text }) => ({ name, source, text }))
+}
+
+function readSelections(names, home) {
   if (!Array.isArray(names) || names.length > 6 || !Array.from(names).every(validName))
     throw Error('请指定最多 6 个有效的 Skill 名称')
   if (!names.length) return []
@@ -193,29 +201,43 @@ export function loadSkills(names, home = homedir()) {
     const entry = entries.get(key)
     if (!entry) throw Error('未找到可用的 Skill，请刷新列表后重选')
     if (entry.stat.size > maxBytes) throw Error(entry.name + ' 的 SKILL.md 超过 96 KiB')
-    let text
+    let body
     try {
-      text = readCard(entry, false)
+      body = readCard(entry, false)
     } catch {
       throw Error(entry.name + ' 读取失败，请检查文件权限、内容和 UTF-8 编码')
     }
+    const { text } = body
     if (!text.trim() || sensitive(text)) throw Error(entry.name + ' 为空、含疑似凭据或不安全指令，已停止加载')
     total += text.length
     if (total > maxChars) throw Error('所选 Skills 的正文合计超过 36000 字符，请减少选择')
-    return { name: entry.name, source: entry.source, text }
+    return { name: entry.name, source: entry.source, ...body }
   })
+}
+
+// Only remove an exact opt-in block, at the end or before a top-level
+// interface. An extra policy field or duplicate block must still be refused.
+export function withoutImplicitPolicy(text) {
+  const lines = text.split(/\r?\n/)
+  const start = lines.indexOf('policy:')
+  if (start === -1 || lines[start + 1]?.trimEnd() !== '  allow_implicit_invocation: true') return text
+  const next = lines.slice(start + 2).find((line) => line.trim() && !line.startsWith('#'))
+  if (next && next.trimEnd() !== 'interface:') return text
+  lines.splice(start, 2)
+  return lines.join('\n')
 }
 
 // TY can only pick audited, canonical user cards. Metadata is local input,
 // never a path or list supplied by the caller or model. Recheck at selection.
 export function autoCatalog(home = homedir()) {
   const root = join(realpathSync.native(home), '.agent')
-  const read = (file) => {
+  const read = (file, limit) => {
     const stat = lstatSync(file, { bigint: true })
     if (!stat.isFile() || stat.nlink !== 1n) throw Error()
-    return readCard({ file, stat }, false)
+    return readCard({ file, stat }, false, limit)
   }
-  const hash = (text) => createHash('sha256').update(text).digest('hex')
+  const manifest = (file) => read(file, maxSkillManifestBytes).text
+  const hash = (bytes) => createHash('sha256').update(bytes).digest('hex')
   const dir = join(root, 'skills')
   if (!trustedRoots(home).has(pathKey(dir))) throw Error('未找到可信共享技能目录')
   const allowed = new Map()
@@ -227,8 +249,8 @@ export function autoCatalog(home = homedir()) {
   const topology = join(root, 'skill-topology.json')
   let routingText, lockText
   try {
-    routingText = read(routing)
-    lockText = read(topology)
+    routingText = manifest(routing)
+    lockText = manifest(topology)
     const { registry, schemaVersion, nativeOnly = [] } = JSON.parse(routingText)
     const lock = JSON.parse(lockText)
     if (schemaVersion !== 1 || lock.schemaVersion !== 1 || !Array.isArray(registry) || registry.length > 256)
@@ -265,13 +287,8 @@ export function autoCatalog(home = homedir()) {
         const subdir = lstatSync(agents, { throwIfNoEntry: false })
         if (subdir && !subdir.isDirectory()) return false
         if (!lstatSync(yaml, { throwIfNoEntry: false })) return expected === undefined
-        const policy = read(yaml)
-        if (hash(policy) !== expected) return false
-        // Accept only the reviewed forms used in the portable inventory.
-        if (/\bpolicy\s*:|allow_implicit_invocation/i.test(policy))
-          return /(?:^|\n)policy:\r?\n  allow_implicit_invocation: true\s*$/.test(policy) &&
-            (policy.match(/allow_implicit_invocation/gi) || []).length === 1
-        return true
+        const { text, bytes } = read(yaml)
+        return hash(bytes) === expected && !/\bpolicy\s*:|allow_implicit_invocation/i.test(withoutImplicitPolicy(text))
       }
       if (canPick()) {
         const stat = lstatSync(join(folder, 'SKILL.md'), { throwIfNoEntry: false })
@@ -300,17 +317,17 @@ export function autoCatalog(home = homedir()) {
     isManual: (name) => manual.has(name),
     handoff(code) {
       const name = handoffs.get(code)
-      if (name && read(routing) !== routingText) throw Error('技能策略已变更，请先复核')
+      if (name && manifest(routing) !== routingText) throw Error('技能策略已变更，请先复核')
       return name
     },
     choose(name) {
       const entry = allowed.get(name)
       if (!entry) return null
-      const [card] = loadSkills([name], home)
+      const [{ bytes, ...card }] = readSelections([name], home)
       const header = card.text.split('---', 2)[1] || ''
       if (
-        card.source !== 'agent' || card.name !== name || hash(card.text) !== entry.digest ||
-        read(routing) !== routingText || read(topology) !== lockText ||
+        card.source !== 'agent' || card.name !== name || hash(bytes) !== entry.digest ||
+        manifest(routing) !== routingText || manifest(topology) !== lockText ||
         !entry.canPick() || /^(?:disable-model-invocation|user-invocable):/m.test(header) ||
         /^name:\s*([a-z0-9-]+)\s*$/m.exec(header)?.[1] !== name
       )

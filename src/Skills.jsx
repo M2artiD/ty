@@ -1,14 +1,16 @@
 // @failureMode fail-closed
-import React, { useEffect, useState } from 'react'
+import React, { useState } from 'react'
 import { Check, Search, X, SlidersHorizontal, BookOpen } from 'lucide-react'
 import { callPlan, post } from './client'
 import { graph, roleName } from '../workflow.mjs'
 import { RoleSkillSwitches } from './SkillManager'
+import { SkillSyncBar, useSkillInventory } from './SkillSync'
 import './skills.css'
 
 export default function Skills({ session, patch, close }) {
-  const [catalog, setCatalog] = useState(null)
-  const [error, setError] = useState('')
+  const status = useSkillInventory((data) => post('skills', data))
+  const catalog = status.inventory
+  const error = status.failed
   const [scope, setScope] = useState('all')
   const [query, setQuery] = useState('')
   const [limits, setLimits] = useState(session.limits || {})
@@ -22,11 +24,6 @@ export default function Skills({ session, patch, close }) {
       Object.entries(session.config).map(([id, settings]) => [id, settings.skills || []]),
     ),
   }))
-  useEffect(() => {
-    post('skills', {})
-      .then(setCatalog)
-      .catch((e) => setError(e.message))
-  }, [])
   const { mode, extra } = session
   const ids = graph(mode, extra, session.brief).flat()
   const selected = choices[scope]
@@ -68,6 +65,7 @@ export default function Skills({ session, patch, close }) {
   }
   return (
     <form className="skillManager" onSubmit={save}>
+      <SkillSyncBar status={status} />
       <RoleSkillSwitches
         s={{
           ...settings,
@@ -109,7 +107,6 @@ export default function Skills({ session, patch, close }) {
         />
         <small>{matches?.length ?? '…'} 项</small>
       </label>
-      {error && <p className="warning">{error}</p>}
       <div className="skillResults">
         {matches?.map((s) => (
           <label key={s.name}>

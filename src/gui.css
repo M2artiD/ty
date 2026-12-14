@@ -320,7 +320,7 @@ h1 {
 }
 .setupHint span { margin-right: auto; overflow-wrap:anywhere; }
 .setupHint button { color:#ddd9ff; background:#ffffff0d; font-size:12px; padding:4px 8px; }
-@media(max-width: 620px) { .setupHint span { width:100%; } }
+@media(max-width: 480px) { .setupHint span { width:100%; } }
 .linkWarning {
   display: flex;
   align-items: center;
@@ -854,6 +854,13 @@ dialog p {
 dialog .main {
   margin-left: auto;
 }
+dialog > .dialogInner .main:not(:disabled) {
+  background: var(--violet);
+  color: #1a132c;
+}
+dialog > .dialogInner .main:not(:disabled):hover {
+  background: #d3c2ff;
+}
 .swatches {
   display: flex;
   gap: 8px;
@@ -1194,8 +1201,300 @@ input[type='range'] {
   flex: 1 1 200px;
   overflow-wrap: anywhere;
 }
+#ty-export-scope {
+  margin: 0 0 8px;
+  font-size: .78rem;
+  line-height: 1.45;
+}
 @media (min-aspect-ratio: 21/10) {
   .sky .moon {
     transform: translateY(70px);
   }
+}
+
+/* Start screen. The panel takes the composer's track, with a real scroll
+   start on short screens: centering oversized flex content clips its top. */
+.app main > .welcome {
+  justify-content: flex-start;
+  padding: 12px 0;
+  overscroll-behavior: contain;
+}
+.app .welcome .intro {
+  --inset: clamp(14px, 1.7vw, 28px);
+  width: 100%;
+  flex: none;
+  margin: auto 0 0;
+  padding: var(--inset);
+  background: #151623ef;
+  border: 1px solid #daddff29;
+  border-radius: 18px;
+  box-shadow: 0 10px 36px #07081724;
+}
+.app.theme-black .welcome .intro {
+  max-width: 1440px;
+  margin: auto;
+}
+.app .welcome .introTitle {
+  gap: 12px;
+  padding-bottom: 14px;
+  border-bottom: 1px solid var(--line);
+}
+.app .welcome .introTitle strong {
+  font-size: 18px;
+  letter-spacing: -.4px;
+  white-space: nowrap;
+}
+.app .intro .introProject,
+.app .introTitle :is(.openCodexRoom, .introSettings) {
+  min-height: 38px;
+  padding: 6px 10px;
+  border: 1px solid transparent;
+  background: none;
+  gap: 7px;
+  color: #d3d4e3;
+  font-size: 13px;
+}
+.app .intro .introProject {
+  font-weight: 600;
+  color: #f1f0fb;
+  background: #ffffff08;
+  border-color: var(--line);
+  font-size: 15px;
+}
+.app .welcome .introTitle .introProject span { max-width: 38vw; }
+.app .introTitle .introProject svg:last-child { color: var(--muted); }
+.app .introTitle button:hover { background: #ffffff12; color: white; }
+.launchGrid {
+  display: grid;
+  grid-template-columns: minmax(0, 1.25fr) minmax(0, 1fr);
+  gap: calc(var(--inset) * 2);
+  padding-top: 16px;
+}
+.launchModes,
+.launchDrafts {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  gap: 8px;
+  align-content: start;
+}
+.launchDrafts {
+  grid-template-rows: auto 1fr;
+  position: relative;
+}
+.launchDrafts::before {
+  content: '';
+  position: absolute;
+  inset: 0 auto 0 calc(-1 * var(--inset));
+  border-left: 1px solid var(--line);
+}
+.launchHeading {
+  display: flex;
+  justify-content: space-between;
+  align-items: baseline;
+  gap: 6px;
+  color: #efeff8;
+  font-size: 14px;
+  line-height: 1.5;
+  margin-bottom: 3px;
+}
+.launchHeading span { color: var(--muted); font-size: 12px; }
+.app .intro .introModes { margin: 0; }
+.app .intro .modeRow {
+  display: grid;
+  grid-template-columns: repeat(4, minmax(0, 1fr));
+  background: #0c0d16;
+  border: 1px solid #ffffff12;
+  border-radius: 12px;
+  padding: 4px;
+}
+.app .intro .modeRow button {
+  min-height: 40px;
+  padding: 5px;
+  font-size: 13px;
+  gap: 6px;
+  color: #c7c7d9;
+}
+.app :is(.intro, aside) .modeRow button[aria-pressed='true'] {
+  background: #463a6d;
+  color: #fcfaff;
+  font-weight: 600;
+  box-shadow: inset 0 0 0 1px #bd9dff7a;
+}
+.app .intro :is(.skillHub, .handoffHub, .avEntry),
+.app .intro .ideas button {
+  min-height: 42px;
+  padding: 8px 12px;
+  gap: 8px;
+  font-size: 13px;
+  color: #e8e8f2;
+  margin: 0;
+  background: #ffffff06;
+  border: 1px solid var(--line);
+  border-radius: 10px;
+}
+.app .intro .sessionHubs { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+.app .intro :is(.handoffHub, .skillHub) span,
+.app .intro .avEntry small,
+.app .intro .ideas button small {
+  font-size: 12px;
+  color: var(--muted);
+  min-width: 0;
+  background: none;
+  padding: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  margin-left: auto;
+}
+.app .intro .ideas {
+  display: grid;
+  grid-template-rows: repeat(3, 1fr);
+  grid-template-columns: minmax(0, 1fr);
+  gap: 8px;
+  margin: 0;
+}
+.app .intro .ideas button {
+  justify-content: flex-start;
+  background: #ffffff0a;
+}
+.app .intro .ideas button svg:first-child { color: var(--violet); }
+.app .intro .ideas svg:last-child { margin: 0; }
+.app .intro :is(.skillHub, .handoffHub, .avEntry):hover:not(:disabled),
+.app .intro .ideas button:hover:not(:disabled) {
+  background: #b49dff17;
+  border-color: #b49dff50;
+}
+.app .layout aside[aria-modal] {
+  width: min(96%, 380px);
+  background: #151623fa;
+  padding: 0 16px 20px;
+  scroll-padding-top: 68px;
+  overscroll-behavior: contain;
+}
+aside .panelTitle {
+  position: sticky;
+  top: 0;
+  z-index: 1;
+  background: #151623;
+  padding: 10px 14px;
+  margin: 0 -16px;
+  border-bottom: 1px solid var(--line);
+}
+.app aside :is(.panelTitle button, .projectInfo button, .opLaunchers button, .modeRow button, .panelShortcuts > *, .openCodexRoom, .handoffHub, .avEntry) {
+  min-height: 40px;
+}
+.app aside .dismiss { min-width: 40px; }
+.app aside .projectSwitch span { max-width: 180px; }
+.app aside .opLaunchers button {
+  justify-content: flex-start;
+  padding-inline: 10px;
+  border-color: transparent;
+  background: #ffffff08;
+}
+.app aside .opLaunchers button:hover { background: #ffffff13; }
+.app aside .panelShortcuts {
+  border-block: 1px solid var(--line);
+  padding: 6px 0;
+}
+@media (max-width: 940px) {
+  .launchGrid { grid-template-columns: minmax(0, 1fr); gap: 16px; }
+  .launchDrafts::before, .app .intro .ideas button small { display: none; }
+  .app .intro .ideas {
+    grid-template-columns: repeat(3, minmax(0, 1fr));
+    grid-template-rows: auto;
+  }
+  .app .intro .ideas button { justify-content: center; }
+}
+@media (max-width: 640px) {
+  .app .welcome .intro {
+    --inset: 12px;
+    border-radius: 14px;
+  }
+  .app .welcome .introTitle {
+    flex-wrap: wrap;
+    gap: 6px;
+    padding: 0;
+    border: 0;
+  }
+  .app .welcome .introTitle strong { font-size: 16px; }
+  .app .introTitle .introSettings span { display: none; }
+  .app .introTitle :is(.openCodexRoom, .introSettings) {
+    min-width: 40px;
+    min-height: 40px;
+    padding: 5px;
+    font-size: 12px;
+    gap: 5px;
+  }
+  .app .intro .introProject {
+    order: 1;
+    margin: 0;
+    width: 100%;
+    min-height: 40px;
+    justify-content: flex-start;
+    font-size: 14px;
+  }
+  .app .welcome .introTitle .introProject span { max-width: none; }
+  .app .intro .introProject svg:last-child { display: block; margin-left: auto; }
+  .launchGrid { padding-top: 14px; gap: 13px; }
+  .launchModes, .launchDrafts { gap: 6px; }
+  .launchHeading { font-size: 13px; margin-bottom: 0; }
+  .app .intro .modeRow button { font-size: 12px; padding: 4px 0; }
+  .app .intro .modeRow svg { display: none; }
+  .app .intro :is(.skillHub, .handoffHub, .avEntry),
+  .app .intro .ideas button {
+    padding: 6px;
+    gap: 5px;
+    min-height: 40px;
+    font-size: 12px;
+  }
+  .app .intro .avEntry small { font-size: 11px; }
+  .app .intro .ideas { gap: 6px; }
+  .app .intro .ideas button svg:first-child { display: inline; }
+}
+@media (max-width: 360px) {
+  .app .intro .modeRow { padding: 3px; }
+  .app .intro .modeRow button { font-size: 11px; }
+  .app .intro .avEntry small { white-space: normal; text-align: right; text-wrap: balance; word-break: keep-all; line-height: 1.4; }
+}
+@media (max-width: 345px) {
+  .app aside .opLaunchers button { padding-inline: 4px; font-size: 12px; }
+}
+/* Keep the launcher accessible above the dock in short windows.
+   At phone heights, trade the wordmark for a one-line project switcher. */
+@media (max-height: 636px) {
+  .app main > .welcome { padding-block: 6px; }
+  .app .welcome .intro { --inset: 10px; }
+  .app .welcome .introTitle { flex-wrap: nowrap; padding-bottom: 0; border: 0; }
+  .app .intro .introProject { order: 0; width: auto; }
+  .launchGrid { padding-top: 8px; gap: 10px; }
+  .launchModes, .launchDrafts, .app .intro .ideas { gap: 5px; }
+  .launchHeading { margin: 0; }
+  .launchDrafts::before { display: none; }
+  .app .intro .launchGrid button { min-height: 40px; padding-block: 4px; }
+}
+@media (max-width: 520px) and (max-height: 636px) {
+  .app .welcome .introTitle strong { display: none; }
+  .app .intro .introProject { padding-inline: 6px; gap: 4px; }
+}
+@media (min-width: 572px) and (max-width: 940px) and (max-height: 480px) {
+  .app .welcome .intro { padding-block: 7px; }
+  .app .intro .modeRow { border: 0; padding: 0; }
+  .launchGrid { grid-template-columns: minmax(0, 1.5fr) minmax(0, 1fr); padding-top: 5px; gap: 16px; }
+  .launchHeading { font-size: 12px; }
+  .launchHeading span { font-size: 11px; }
+  .app .intro .ideas { grid-template-columns: minmax(0, 1fr); }
+  .app .intro .modeRow svg, .app .intro .sessionHubs span { display: none; }
+  .app .intro .sessionHubs button svg:last-child { margin-left: auto; }
+  .app .intro .modeRow button { font-size: 12px; padding-inline: 0; }
+  .app .intro .avEntry small { font-size: 11px; }
+}
+@media (min-width: 1500px) {
+  .app .intro .launchGrid button,
+  .app .introTitle :is(.openCodexRoom, .introSettings),
+  .launchHeading {
+    font-size: clamp(14px, .86vw, 17px);
+    min-height: 44px;
+  }
+  .app .intro .launchGrid button :is(small, span),
+  .launchHeading span { font-size: clamp(13px, .75vw, 15px); }
+  .launchHeading { min-height: auto; }
 }

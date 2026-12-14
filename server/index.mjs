@@ -10,7 +10,7 @@ import { services, status, setKey, redact, addAccounts, forgetAccount, historyRo
 import { validate } from './engine.mjs'
 import { runRegistry } from './runs.mjs'
 import { manageProfile, cancelProfileLogin } from './profiles.mjs'
-import { listSkills, autoSkillStatus } from './skills.mjs'
+import { createSkillSync } from './skill-sync.mjs'
 import { createWorkspaces } from './workspaces.mjs'
 
 const dist = fileURLToPath(new URL('../dist/', import.meta.url))
@@ -57,6 +57,7 @@ async function body(req) {
 
 export function createApp(cwd, providers = services(), runOptions) {
   let runs = runRegistry(cwd, providers, runOptions)
+  const skillRequest=createSkillSync({busy:()=>runs.active.size>0 || workspaces.picking})
   let token = randomBytes(32).toString('hex')
   const workspaces = createWorkspaces(cwd, {
     busy: () => runs.active.size > 0,
@@ -114,7 +115,7 @@ export function createApp(cwd, providers = services(), runOptions) {
       if (headers['x-hive'] !== token) return reply({ error: '工作区已切换，请刷新页面' }, 409)
       if (url === '/api/workspace') return reply(await workspaces.perform(data))
       const { active } = runs
-      if (url === '/api/skills') return reply({ skills: listSkills(), ...autoSkillStatus() })
+      if (url === '/api/skills') return reply(skillRequest(data && Object.keys(data).length===0 ? {action:'scan'} : data))
       if (url === '/api/profile') {
         if (active.size && data.action === 'login') throw Error('请等进行中的任务完成再变更登录环境')
         return reply(await manageProfile(providers, data))
